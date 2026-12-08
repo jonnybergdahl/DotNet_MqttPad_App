@@ -318,4 +318,44 @@ public sealed class PublishViewModelTests : IDisposable
         Assert.Equal(PayloadFormat.Hex, _publish.Format);
         Assert.Equal("00 01 FF", _publish.Payload);
     }
+
+    [Fact]
+    public void The_Payload_Editor_Follows_The_Payload_And_Back()
+    {
+        _publish.Payload = "on";
+        Assert.Equal("on", _publish.PayloadDocument.Text);
+
+        _publish.PayloadDocument.Insert(2, "line");
+        Assert.Equal("online", _publish.Payload);
+
+        _publish.Format = PayloadFormat.Hex;
+        Assert.Equal("6F 6E 6C 69 6E 65", _publish.PayloadDocument.Text);
+    }
+
+    [Fact]
+    public void The_Payload_Error_Follows_Edits_And_Format_Changes()
+    {
+        _publish.Payload = "{";
+        Assert.Null(_publish.PayloadError);
+
+        _publish.Format = PayloadFormat.Json;
+        Assert.NotNull(_publish.PayloadError);
+
+        _publish.PayloadDocument.Insert(1, "}");
+        Assert.Null(_publish.PayloadError);
+    }
+
+    [Fact]
+    public void An_Image_Copied_To_Publish_Is_Edited_As_Hex()
+    {
+        byte[] image = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10];
+        _publish.CopyFrom(new MqttMessage { Topic = "camera/snapshot", Payload = image });
+
+        Assert.Equal(PayloadFormat.Hex, _publish.Format);
+        Assert.Equal("FF D8 FF E0 00 10", _publish.PayloadDocument.Text);
+
+        _publish.PayloadDocument.Replace(0, 2, "AA");
+        Assert.Equal("AA D8 FF E0 00 10", _publish.Payload);
+        Assert.Null(_publish.PayloadError);
+    }
 }

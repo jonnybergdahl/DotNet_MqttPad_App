@@ -506,12 +506,27 @@
                                 <Panel />
                             </DockPanel>
 
-                            <TextBox Grid.Row="2" Classes="outline label-above"
-                                     assists:TextFieldAssist.Label="Payload"
-                                     AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
-                                     VerticalAlignment="Stretch" VerticalContentAlignment="Top"
-                                     FontFamily="{StaticResource MonospaceFont}"
-                                     Text="{Binding Payload}" />
+                            <!-- AvaloniaEdit instead of a TextBox, which lays out all of its text on every key and takes
+                                 seconds for an image as hex. The frame and label copy Material's outlined text field. -->
+                            <Panel Grid.Row="2" Classes="outline-editor">
+                                <Border Classes="frame">
+                                    <ae:TextEditor x:Name="PayloadEditor" Classes="publish-payload"
+                                                   Document="{Binding PayloadDocument}">
+                                        <ae:TextEditor.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="Cut" Click="OnPayloadCut" />
+                                                <MenuItem Header="Copy" Click="OnPayloadCopy" />
+                                                <MenuItem Header="Paste" Click="OnPayloadPaste" />
+                                                <Separator />
+                                                <MenuItem Header="Select all" Click="OnPayloadSelectAll" />
+                                            </MenuFlyout>
+                                        </ae:TextEditor.ContextFlyout>
+                                    </ae:TextEditor>
+                                </Border>
+                                <Border Classes="label">
+                                    <TextBlock Text="Payload" />
+                                </Border>
+                            </Panel>
 
                             <DockPanel Grid.Row="3" Margin="0,8,0,0">
                                 <Button DockPanel.Dock="Right" Command="{Binding PublishCommand}" VerticalAlignment="Top"
@@ -614,6 +629,42 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource MaterialBodyBrush}" />
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+
+        <!-- The publish pane's payload editor, made to look like an outlined text field with its label on the border. -->
+        <Style Selector="Panel.outline-editor > Border.frame">
+            <Setter Property="Margin" Value="0,8,0,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MaterialTextBoxBorderBrush}" />
+        </Style>
+        <Style Selector="Panel.outline-editor:focus-within > Border.frame">
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource MaterialPrimaryMidBrush}" />
+        </Style>
+        <Style Selector="Panel.outline-editor > Border.label">
+            <Setter Property="Margin" Value="10,1,0,0" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Background" Value="{DynamicResource MaterialCardBackgroundBrush}" />
+        </Style>
+        <Style Selector="Panel.outline-editor > Border.label > TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource MaterialDesignFonts}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Panel.outline-editor:focus-within > Border.label > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MaterialPrimaryMidBrush}" />
+        </Style>
+        <Style Selector="ae|TextEditor.publish-payload">
+            <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="12,12,8,8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialBodyBrush}" />
+            <Setter Property="WordWrap" Value="True" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         </Style>
     </Window.Styles>

@@ -41,12 +41,6 @@
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Margin" Value="12,20,8,8" />
         </Style>
-        <!-- "label-above": the label stays on the border even when the field is empty, for fields where a label
-             inside the empty field could pass for its value. The margin and scale are the outlined field's own. -->
-        <Style Selector="TextBox.outline.label-above:empty:not(:focus-within) /template/ Border#PART_LabelRootBorder">
-            <Setter Property="Margin" Value="14,2,1,1" />
-            <Setter Property="RenderTransform" Value="scale(0.75)" />
-        </Style>
 
         <!-- Switches. Material paints the off track black (at 26% opacity), which all but disappears on the dark
              background. The text colour at the same opacity is the same grey in light mode and shows in dark mode. -->

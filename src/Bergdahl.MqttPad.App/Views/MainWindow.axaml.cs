@@ -212,6 +212,15 @@ public partial class MainWindow : Window
 
     private void OnHistoryClearClick(object? sender, RoutedEventArgs e) => HistoryButton.Flyout?.Hide();
 
+    // AvaloniaEdit has no context menu of its own.
+    private void OnPayloadCut(object? sender, RoutedEventArgs e) => PayloadEditor.Cut();
+
+    private void OnPayloadCopy(object? sender, RoutedEventArgs e) => PayloadEditor.Copy();
+
+    private void OnPayloadPaste(object? sender, RoutedEventArgs e) => PayloadEditor.Paste();
+
+    private void OnPayloadSelectAll(object? sender, RoutedEventArgs e) => PayloadEditor.SelectAll();
+
     private void OnPublishContentPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == IsVisibleProperty)

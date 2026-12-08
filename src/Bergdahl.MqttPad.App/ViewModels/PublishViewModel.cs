@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+using AvaloniaEdit.Document;
 using Bergdahl.MqttPad.Core.Connection;
 using Bergdahl.MqttPad.Core.Messages;
 using Bergdahl.MqttPad.Core.Payloads;
@@ -26,11 +27,35 @@ public partial class PublishViewModel : ObservableObject
     // Set while a whole message is loaded, so switching the format doesn't convert the payload.
     private bool _loading;
 
+    // Set while the editor's document and Payload are brought in step, so they don't update each other in a loop.
+    private bool _syncingDocument;
+
+    // The payload encoded in the chosen format, worked out once per change: several properties need it,
+    // and a large payload (an image as hex) is slow to encode on every keystroke.
+    private EncodedPayload? _encoded;
+
     public PublishViewModel(Func<MqttMessage, Task>? publish = null, PublishHistoryStore? history = null, Action<string>? showMessage = null)
     {
         _publish = publish;
         _history = history;
         _showMessage = showMessage;
+        PayloadDocument.TextChanged += (_, _) =>
+        {
+            if (_syncingDocument)
+            {
+                return;
+            }
+
+            _syncingDocument = true;
+            try
+            {
+                Payload = PayloadDocument.Text;
+            }
+            finally
+            {
+                _syncingDocument = false;
+            }
+        };
         UserProperties.CollectionChanged += (_, e) =>
         {
             foreach (var row in e.NewItems?.OfType<UserPropertyRow>() ?? [])
@@ -79,10 +104,18 @@ public partial class PublishViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(PublishCommand), nameof(PublishAsTextCommand), nameof(FormatJsonCommand))]
     public partial PayloadFormat Format { get; set; } = PayloadFormat.Text;
 
+    /// <summary>
+    /// The payload editor's text, kept in step with <see cref="Payload"/>. The pane edits it with AvaloniaEdit,
+    /// since Avalonia's TextBox lays out all of its text on every key, which takes seconds for an image as hex.
+    /// </summary>
+    public TextDocument PayloadDocument { get; } = new();
+
     public bool IsJson => Format == PayloadFormat.Json;
 
+    private EncodedPayload Encoded => _encoded ??= PayloadEncoder.Encode(Payload, Format);
+
     /// <summary>Why the payload can't be sent in the chosen format; an empty payload is always fine.</summary>
-    public string? PayloadError => Payload.Length == 0 ? null : PayloadEncoder.Encode(Payload, Format).Error;
+    public string? PayloadError => Payload.Length == 0 ? null : Encoded.Error;
 
     /// <summary>Offers to send JSON that doesn't parse as plain text instead.</summary>
     public bool ShowSendAsText => Format == PayloadFormat.Json && PayloadError is not null;
@@ -98,7 +131,7 @@ public partial class PublishViewModel : ObservableObject
     public partial bool Retain { get; set; }
 
     /// <summary>An empty retained message clears the topic's retained message, which is easy to do by accident.</summary>
-    public bool ShowEmptyRetainedWarning => Retain && PayloadError is null && PayloadEncoder.Encode(Payload, Format).Bytes.Length == 0;
+    public bool ShowEmptyRetainedWarning => Retain && PayloadError is null && Encoded.Bytes.Length == 0;
 
     // MQTT 5 properties.
 
@@ -248,7 +281,7 @@ public partial class PublishViewModel : ObservableObject
             return;
         }
 
-        var payload = PayloadEncoder.Encode(Payload, format);
+        var payload = format == Format ? Encoded : PayloadEncoder.Encode(Payload, format);
         if (!payload.IsValid)
         {
             return;
@@ -349,9 +382,29 @@ public partial class PublishViewModel : ObservableObject
         RecentTopics = entries.Select(e => e.Topic).Distinct(StringComparer.Ordinal).ToList();
     }
 
+    partial void OnPayloadChanged(string value)
+    {
+        _encoded = null;
+        if (_syncingDocument)
+        {
+            return;
+        }
+
+        _syncingDocument = true;
+        try
+        {
+            PayloadDocument.Text = value;
+        }
+        finally
+        {
+            _syncingDocument = false;
+        }
+    }
+
     // Switching between hex and text converts what's typed, when it can.
     partial void OnFormatChanged(PayloadFormat oldValue, PayloadFormat newValue)
     {
+        _encoded = null;
         if (_loading || Payload.Length == 0)
         {
             return;

@@ -9,7 +9,7 @@
     <RootNamespace>Bergdahl.MqttPad.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
-    <Version>0.1.4</Version>
+    <Version>0.1.5</Version>
     <Product>MqttPad</Product>
     <Company>Jonny Bergdahl</Company>
     <Copyright>Copyright © 2026 Jonny Bergdahl</Copyright>
