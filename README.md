@@ -9,7 +9,7 @@ A desktop MQTT explorer for macOS and Windows. MqttPad connects to an MQTT broke
 ## Features
 
 - **Server profiles:** keep a list of brokers, with MQTT 3.1.1 or 5, TLS (also with untrusted certificates or your own CA), user name and password, and a **TEST CONNECTION** button.
-- **Topic tree:** every topic the broker sends, with its last value and how many topics and messages sit below each level. It stays fast with thousands of topics, and you can filter it. A topic whose retained message is cleared leaves the tree.
+- **Topic tree:** every topic the broker sends, with its last value and how many topics and messages sit below each level. It stays fast with thousands of topics, and you can filter it by topic, or by the value of each topic's last message. A topic whose retained message is cleared leaves the tree.
 - **Message view:** the selected topic's last message as text, formatted JSON or hex, with QoS, retain flag, size and MQTT 5 properties. PNG, JPEG, GIF, BMP and WebP payloads, such as camera snapshots, are also shown as images.
 - **Publish pane:** publish text, JSON or hex with QoS, retain and MQTT 5 properties. Each server keeps a history of the last 50 messages, and **Copy to publish** fills in a message you received.
 - Reconnects by itself and keeps the tree while it does.

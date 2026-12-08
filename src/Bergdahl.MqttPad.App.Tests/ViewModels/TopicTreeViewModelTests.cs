@@ -183,6 +183,50 @@ public class TopicTreeViewModelTests
     }
 
     [Fact]
+    public void Value_Filter_Finds_Topics_By_Their_Last_Message()
+    {
+        ReceivePayload("home/lamp/state", """{"state":"ON","brightness":180}""");
+        ReceivePayload("home/tv/state", """{"state":"OFF"}""");
+        ReceivePayload("garage/door/state", "on");
+        ReceivePayload("home/online", "no");
+
+        _topics.SetFilter("\"state\":\"on\"", TopicSearchMode.Value);
+        Assert.Equal(["home", "home/lamp", "home/lamp/state"], Visible);
+
+        _topics.SetFilter("on", TopicSearchMode.Value);
+        Assert.Equal(["garage", "garage/door", "garage/door/state", "home", "home/lamp", "home/lamp/state"], Visible);
+
+        _topics.SetFilter("on", TopicSearchMode.Topic);
+        Assert.Equal(["home", "home/online"], Visible);
+    }
+
+    [Fact]
+    public void Value_Filter_Follows_New_Values()
+    {
+        ReceivePayload("garage/door/state", "closed");
+        ReceivePayload("home/door/state", "closed");
+        _topics.SetFilter("open", TopicSearchMode.Value);
+        Assert.Empty(_topics.Rows);
+
+        ReceivePayload("garage/door/state", "open");
+        Assert.Equal(["garage", "garage/door", "garage/door/state"], Visible);
+
+        ReceivePayload("garage/door/state", "closed");
+        Assert.Empty(_topics.Rows);
+    }
+
+    [Fact]
+    public void Value_Filter_Skips_Binary_Payloads()
+    {
+        _topics.OnApplied(_tree.Apply(new MqttMessage { Topic = "camera/snapshot", Payload = new byte[] { 0xFF, 0xD8, 0xFF, 0x4A, 0x46, 0x49, 0x46 } }));
+        _topics.EndBatch(Now);
+
+        _topics.SetFilter("JFIF", TopicSearchMode.Value);
+
+        Assert.Empty(_topics.Rows);
+    }
+
+    [Fact]
     public void Filter_Adds_New_Matching_Topics()
     {
         Receive("home/temp");

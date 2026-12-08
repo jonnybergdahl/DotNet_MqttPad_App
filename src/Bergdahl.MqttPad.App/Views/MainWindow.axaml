@@ -122,10 +122,19 @@
             <!-- Topic tree with its filter. -->
             <controls:Card Grid.Column="0" Padding="0">
                 <DockPanel>
-                    <TextBox DockPanel.Dock="Top" Margin="12,12,12,8"
+                    <TextBox DockPanel.Dock="Top" Margin="12,12,12,0"
                              Classes="outline dense clearButton"
-                             assists:TextFieldAssist.Label="Filter topics"
+                             assists:TextFieldAssist.Label="{Binding FilterLabel}"
                              Text="{Binding TopicFilter}" />
+                    <!-- Values are searched as the last message's text, so JSON is searched as it was sent. -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="10,2,12,4">
+                        <RadioButton GroupName="TopicSearchMode" Content="Topics"
+                                     ToolTip.Tip="Find topics by name"
+                                     IsChecked="{Binding SearchMode, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Topic}" />
+                        <RadioButton GroupName="TopicSearchMode" Content="Values"
+                                     ToolTip.Tip="Find topics by the text in their last message"
+                                     IsChecked="{Binding SearchMode, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Value}" />
+                    </StackPanel>
                     <Separator DockPanel.Dock="Top" Margin="0" />
                     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="12,4,4,4" IsVisible="{Binding IsOnline}">
                         <TextBlock Grid.Column="0" VerticalAlignment="Center" Opacity="0.7" FontSize="12">

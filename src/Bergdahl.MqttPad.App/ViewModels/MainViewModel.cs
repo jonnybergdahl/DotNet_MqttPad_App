@@ -61,7 +61,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         _filterTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Normal, (_, _) =>
         {
             _filterTimer!.Stop();
-            Topics.SetFilter(TopicFilter);
+            Topics.SetFilter(TopicFilter, SearchMode);
         });
         _filterTimer.Stop();
     }
@@ -138,9 +138,22 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
     [ObservableProperty]
     public partial long MessageCount { get; set; }
 
-    /// <summary>Filters the topic tree to topics containing this text.</summary>
+    /// <summary>Filters the topic tree to topics, or values, containing this text.</summary>
     [ObservableProperty]
     public partial string TopicFilter { get; set; } = "";
+
+    /// <summary>Whether the filter matches topics or the values of their last messages.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterLabel))]
+    public partial TopicSearchMode SearchMode { get; set; }
+
+    public string FilterLabel => SearchMode == TopicSearchMode.Value ? "Search values" : "Filter topics";
+
+    partial void OnSearchModeChanged(TopicSearchMode value)
+    {
+        _filterTimer.Stop();
+        Topics.SetFilter(TopicFilter, value);
+    }
 
     partial void OnTopicFilterChanged(string value)
     {

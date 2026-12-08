@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Bergdahl.MqttPad.Core.Payloads;
 using Bergdahl.MqttPad.Core.Topics;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -7,7 +8,8 @@ namespace Bergdahl.MqttPad.App.ViewModels;
 /// <summary>
 /// The topic tree as a flat list of visible rows, so a virtualizing list can show thousands of topics.
 /// Expanding a row inserts its visible descendants below it; collapsing removes them.
-/// With a filter, the rows are the matching topics and their parents, all expanded.
+/// With a filter, the rows are the matching topics and their parents, all expanded. The filter matches the topic,
+/// or the value of the topic's last message.
 /// </summary>
 public partial class TopicTreeViewModel : ObservableObject
 {
@@ -24,9 +26,14 @@ public partial class TopicTreeViewModel : ObservableObject
     // Collected while a batch of messages is applied.
     private readonly HashSet<TopicNode> _changed = [];
     private readonly List<TopicNode> _added = [];
+    private readonly List<TopicNode> _messaged = [];
     private bool _rebuildFiltered;
 
     private string _filter = "";
+    private TopicSearchMode _mode;
+
+    // The topics that matched the filter when the rows were last built, to notice when a new value changes that.
+    private readonly HashSet<TopicNode> _matched = [];
 
     public TopicTreeViewModel(TopicTree tree)
     {
@@ -44,6 +51,7 @@ public partial class TopicTreeViewModel : ObservableObject
     public void OnApplied(TopicTreeChange change)
     {
         _added.AddRange(change.AddedNodes);
+        _messaged.Add(change.Node);
         for (var node = change.Node; node is { IsRoot: false }; node = node.Parent)
         {
             if (!_changed.Add(node))
@@ -74,6 +82,7 @@ public partial class TopicTreeViewModel : ObservableObject
 
             _expanded.Remove(node);
             _changed.Remove(node);
+            _matched.Remove(node);
         }
 
         // A topic added and removed in the same batch never gets a row.
@@ -92,7 +101,8 @@ public partial class TopicTreeViewModel : ObservableObject
     {
         if (IsFiltered)
         {
-            if (_rebuildFiltered || _added.Any(Matches))
+            // A new value can make a topic match or stop matching; a topic only matches when it's new.
+            if (_rebuildFiltered || _added.Any(Matches) || _messaged.Any(n => !n.IsRemoved && Matches(n) != _matched.Contains(n)))
             {
                 Rebuild();
             }
@@ -124,6 +134,7 @@ public partial class TopicTreeViewModel : ObservableObject
         }
 
         _added.Clear();
+        _messaged.Clear();
         _changed.Clear();
         _rebuildFiltered = false;
         ExpireRecent(now);
@@ -200,16 +211,21 @@ public partial class TopicTreeViewModel : ObservableObject
             ? parentRow
             : null;
 
-    /// <summary>Shows only topics containing the text (and their parents), or every topic when empty.</summary>
-    public void SetFilter(string filter)
+    /// <summary>
+    /// Shows only topics whose topic, or whose last message's value, contains the text (and their parents),
+    /// or every topic when the text is empty.
+    /// </summary>
+    public void SetFilter(string filter, TopicSearchMode mode = TopicSearchMode.Topic)
     {
         filter = filter.Trim();
-        if (filter == _filter)
+        if (filter == _filter && (mode == _mode || filter.Length == 0))
         {
+            _mode = mode;
             return;
         }
 
         _filter = filter;
+        _mode = mode;
         OnPropertyChanged(nameof(IsFiltered));
         Rebuild();
     }
@@ -223,7 +239,9 @@ public partial class TopicTreeViewModel : ObservableObject
         _expanded.Clear();
         _recent.Clear();
         _added.Clear();
+        _messaged.Clear();
         _changed.Clear();
+        _matched.Clear();
         _rebuildFiltered = false;
     }
 
@@ -240,12 +258,15 @@ public partial class TopicTreeViewModel : ObservableObject
         return null;
     }
 
-    private bool Matches(TopicNode node) => node.Topic.Contains(_filter, StringComparison.OrdinalIgnoreCase);
+    private bool Matches(TopicNode node) => _mode == TopicSearchMode.Value
+        ? node.LastMessage is { } message && PayloadSearch.Contains(message.Payload, _filter)
+        : node.Topic.Contains(_filter, StringComparison.OrdinalIgnoreCase);
 
     private void Rebuild()
     {
         var selected = SelectedRow?.Node;
         var rows = new List<TopicRowViewModel>();
+        _matched.Clear();
         if (IsFiltered)
         {
             AddMatching(_tree.Root, rows);
@@ -292,7 +313,13 @@ public partial class TopicTreeViewModel : ObservableObject
             var row = RowFor(child);
             rows.Add(row);
             var below = AddMatching(child, rows);
-            if (below || Matches(child))
+            var matches = Matches(child);
+            if (matches)
+            {
+                _matched.Add(child);
+            }
+
+            if (below || matches)
             {
                 row.IsExpanded = below;
                 any = true;
