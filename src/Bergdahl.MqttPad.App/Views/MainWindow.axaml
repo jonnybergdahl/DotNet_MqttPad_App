@@ -257,13 +257,14 @@
                             <!-- The tabs only pick the view; the views sit in the panel below. The editors must stay in place,
                                  since AvaloniaEdit can't be moved to another parent when a TabControl switches content. -->
                             <DockPanel IsVisible="{Binding MessageView.HasMessage}">
-                                <TabControl DockPanel.Dock="Top" Padding="0" SelectedIndex="{Binding MessageView.FormatIndex}">
+                                <TabControl DockPanel.Dock="Top" Padding="0" SelectedIndex="{Binding MessageView.TabIndex}">
                                     <TabItem Header="TEXT" />
                                     <TabItem Header="JSON" />
                                     <TabItem Header="HEX" />
+                                    <TabItem Header="IMAGE" IsVisible="{Binding MessageView.IsImage}" />
                                 </TabControl>
                                 <Panel>
-                                    <DockPanel IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Text, Mode=OneWay}">
+                                    <DockPanel IsVisible="{Binding MessageView.Tab, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Text, Mode=OneWay}">
                                         <TextBlock DockPanel.Dock="Top" Classes="notice"
                                                    Text="{Binding MessageView.TextNotice}"
                                                    IsVisible="{Binding MessageView.TextNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -273,7 +274,7 @@
                                                        Document="{Binding MessageView.TextDocument}"
                                                        WordWrap="True" />
                                     </DockPanel>
-                                    <DockPanel IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Json, Mode=OneWay}">
+                                    <DockPanel IsVisible="{Binding MessageView.Tab, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Json, Mode=OneWay}">
                                         <TextBlock DockPanel.Dock="Top" Classes="notice"
                                                    Text="{Binding MessageView.JsonError}"
                                                    IsVisible="{Binding !MessageView.IsJsonValid}" />
@@ -284,7 +285,7 @@
                                                        ShowLineNumbers="True"
                                                        IsVisible="{Binding MessageView.IsJsonValid}" />
                                     </DockPanel>
-                                    <ScrollViewer IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Hex, Mode=OneWay}"
+                                    <ScrollViewer IsVisible="{Binding MessageView.Tab, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Hex, Mode=OneWay}"
                                               HorizontalScrollBarVisibility="Auto" Padding="16,8">
                                         <ItemsControl ItemsSource="{Binding MessageView.HexRows}"
                                                       FontFamily="{StaticResource MonospaceFont}" FontSize="13">
@@ -306,6 +307,18 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </ScrollViewer>
+                                    <!-- The bitmap is decoded in the code-behind, only while this tab shows. Small images
+                                         keep their size, large ones are scaled down to fit. -->
+                                    <Panel x:Name="ImagePanel"
+                                           IsVisible="{Binding MessageView.Tab, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Image, Mode=OneWay}">
+                                        <Image x:Name="PayloadImageView" Margin="16"
+                                               Stretch="Uniform" StretchDirection="DownOnly"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        <TextBlock x:Name="ImageErrorText" Classes="empty-state" Margin="24"
+                                                   TextWrapping="Wrap" TextAlignment="Center" IsVisible="False"
+                                                   Text="This image can't be decoded. It may be cut off or damaged; the hex view shows its bytes." />
+                                    </Panel>
                                 </Panel>
                             </DockPanel>
 

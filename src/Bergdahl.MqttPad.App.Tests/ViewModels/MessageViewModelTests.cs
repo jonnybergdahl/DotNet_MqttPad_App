@@ -10,15 +10,31 @@ public class MessageViewModelTests
 {
     private readonly TopicTree _tree = new();
     private readonly List<string> _copied = [];
+    private readonly List<ReadOnlyMemory<byte>> _copiedImages = [];
     private readonly MessageViewModel _view;
 
     public MessageViewModelTests()
     {
-        _view = new MessageViewModel(text =>
-        {
-            _copied.Add(text);
-            return Task.CompletedTask;
-        });
+        _view = new MessageViewModel(
+            text =>
+            {
+                _copied.Add(text);
+                return Task.CompletedTask;
+            },
+            copyImageToClipboard: image =>
+            {
+                _copiedImages.Add(image);
+                return Task.CompletedTask;
+            });
+    }
+
+    // The start of a PNG: the signature and the IHDR chunk with the size. Enough to be recognized.
+    internal static byte[] PngHeader(int width, int height)
+    {
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(16), width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(20), height);
+        return png;
     }
 
     private TopicNode Receive(string topic, byte[] payload)
@@ -40,14 +56,14 @@ public class MessageViewModelTests
     }
 
     [Theory]
-    [InlineData("hello", PayloadFormat.Text)]
-    [InlineData("""{"a":1}""", PayloadFormat.Json)]
-    [InlineData("42", PayloadFormat.Text)]
-    public void Show_Picks_The_Tab_That_Suits_The_Payload(string payload, PayloadFormat expected)
+    [InlineData("hello", MessageTab.Text)]
+    [InlineData("""{"a":1}""", MessageTab.Json)]
+    [InlineData("42", MessageTab.Text)]
+    public void Show_Picks_The_Tab_That_Suits_The_Payload(string payload, MessageTab expected)
     {
         _view.Show(Receive("t", payload));
 
-        Assert.Equal(expected, _view.Format);
+        Assert.Equal(expected, _view.Tab);
     }
 
     [Fact]
@@ -55,7 +71,7 @@ public class MessageViewModelTests
     {
         _view.Show(Receive("t", [0x00, 0xFF, 0x10]));
 
-        Assert.Equal(PayloadFormat.Hex, _view.Format);
+        Assert.Equal(MessageTab.Hex, _view.Tab);
         Assert.Single(_view.HexRows);
         Assert.Equal("00000000", _view.HexRows[0].Offset);
         Assert.NotNull(_view.TextNotice);
@@ -125,13 +141,13 @@ public class MessageViewModelTests
     {
         var node = Receive("t", "first");
         _view.Show(node);
-        _view.Format = PayloadFormat.Hex;
+        _view.Tab = MessageTab.Hex;
 
         Receive("t", """{"a":1}""");
         _view.Refresh();
 
         Assert.Equal("""{"a":1}""", _view.TextDocument.Text);
-        Assert.Equal(PayloadFormat.Hex, _view.Format);
+        Assert.Equal(MessageTab.Hex, _view.Tab);
         Assert.Contains("2 messages", _view.Details);
     }
 
@@ -197,9 +213,9 @@ public class MessageViewModelTests
         _view.Show(Receive("home/temp", """{"t":1}"""));
 
         await _view.CopyPayloadCommand.ExecuteAsync(null);
-        _view.Format = PayloadFormat.Text;
+        _view.Tab = MessageTab.Text;
         await _view.CopyPayloadCommand.ExecuteAsync(null);
-        _view.Format = PayloadFormat.Hex;
+        _view.Tab = MessageTab.Hex;
         await _view.CopyPayloadCommand.ExecuteAsync(null);
         await _view.CopyTopicCommand.ExecuteAsync(null);
 
@@ -208,5 +224,72 @@ public class MessageViewModelTests
         Assert.Equal("""{"t":1}""", _copied[1]);
         Assert.StartsWith("00000000  7B 22", _copied[2]);
         Assert.Equal("home/temp", _copied[3]);
+    }
+
+    [Fact]
+    public void Show_Picks_The_Image_Tab_For_An_Image()
+    {
+        var png = PngHeader(2, 3);
+        _view.Show(Receive("camera/snapshot", png));
+
+        Assert.Equal(MessageTab.Image, _view.Tab);
+        Assert.True(_view.IsImage);
+        Assert.Equal(new ImageInfo(ImageFormat.Png, 2, 3), _view.Image);
+        Assert.Equal(png, _view.ImageData.ToArray());
+        Assert.Contains("PNG image, 2 × 3", _view.Details);
+    }
+
+    [Fact]
+    public void The_Image_Tab_Can_Only_Be_Picked_For_An_Image()
+    {
+        _view.Show(Receive("t", [0x00, 0xFF]));
+        _view.TabIndex = (int)MessageTab.Image;
+
+        Assert.Equal(MessageTab.Hex, _view.Tab);
+        Assert.False(_view.IsImage);
+        Assert.True(_view.ImageData.IsEmpty);
+    }
+
+    [Fact]
+    public void Leaves_The_Image_Tab_When_A_Message_Is_No_Longer_An_Image()
+    {
+        _view.Show(Receive("t", PngHeader(2, 3)));
+
+        Receive("t", PngHeader(4, 4));
+        _view.Refresh();
+        Assert.Equal(MessageTab.Image, _view.Tab);
+
+        Receive("t", """{"error":"no camera"}""");
+        _view.Refresh();
+        Assert.Equal(MessageTab.Json, _view.Tab);
+        Assert.False(_view.IsImage);
+        Assert.True(_view.ImageData.IsEmpty);
+    }
+
+    [Fact]
+    public void Another_Tab_Chosen_For_An_Image_Is_Kept()
+    {
+        _view.Show(Receive("t", PngHeader(2, 3)));
+        _view.Tab = MessageTab.Hex;
+
+        Receive("t", PngHeader(4, 4));
+        _view.Refresh();
+
+        Assert.Equal(MessageTab.Hex, _view.Tab);
+        Assert.True(_view.IsImage);
+    }
+
+    [Fact]
+    public async Task Copy_Payload_On_The_Image_Tab_Copies_The_Image()
+    {
+        var png = PngHeader(2, 3);
+        _view.Show(Receive("t", png));
+
+        await _view.CopyPayloadCommand.ExecuteAsync(null);
+        _view.Tab = MessageTab.Hex;
+        await _view.CopyPayloadCommand.ExecuteAsync(null);
+
+        Assert.Equal(png, Assert.Single(_copiedImages).ToArray());
+        Assert.StartsWith("00000000  89 50 4E 47", Assert.Single(_copied));
     }
 }

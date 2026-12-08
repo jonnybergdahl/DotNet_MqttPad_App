@@ -19,4 +19,7 @@ public interface IDialogService
     void ShowMessage(string message);
 
     Task CopyToClipboardAsync(string text);
+
+    /// <summary>Puts an image on the clipboard. Returns false when it can't be decoded.</summary>
+    Task<bool> CopyImageToClipboardAsync(ReadOnlyMemory<byte> image);
 }

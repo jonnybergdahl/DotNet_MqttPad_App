@@ -38,6 +38,18 @@ public sealed class DialogService(Window owner) : IDialogService
         }
     }
 
+    public async Task<bool> CopyImageToClipboardAsync(ReadOnlyMemory<byte> image)
+    {
+        if (owner.Clipboard is not { } clipboard || ImageDecoder.TryDecode(image) is not { } bitmap)
+        {
+            return false;
+        }
+
+        // Not disposed: the clipboard may only read the bitmap when something is pasted.
+        await clipboard.SetBitmapAsync(bitmap);
+        return true;
+    }
+
     public void ShowMessage(string message)
         => SnackbarHost.Post(new SnackbarModel(message, TimeSpan.FromSeconds(8)), SnackbarHostName, DispatcherPriority.Normal);
 }

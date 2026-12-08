@@ -235,6 +235,17 @@ public class TopicTreeViewModelTests
     }
 
     [Fact]
+    public void An_Image_Preview_Names_The_Format_And_Size()
+    {
+        var png = MessageViewModelTests.PngHeader(640, 480);
+        _topics.OnApplied(_tree.Apply(new MqttMessage { Topic = "camera/snapshot", Payload = png }));
+        _topics.EndBatch(Now);
+        _topics.Expand(Row("camera"));
+
+        Assert.Equal($"(PNG image, 640 × 480, {png.Length} bytes)", Row("camera/snapshot").Preview);
+    }
+
+    [Fact]
     public void Empty_Levels_Have_A_Readable_Name()
     {
         Receive("/leading");

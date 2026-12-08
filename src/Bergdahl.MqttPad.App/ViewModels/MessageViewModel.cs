@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Bergdahl.MqttPad.App.ViewModels;
 
-/// <summary>The message view: the last message of the selected topic as text, JSON or hex, with its details.</summary>
+/// <summary>The message view: the last message of the selected topic as text, JSON, hex or an image, with its details.</summary>
 public partial class MessageViewModel : ObservableObject
 {
     /// <summary>Text and JSON show at most this much until "Show all" is pressed; the hex view always shows everything.</summary>
@@ -15,12 +15,17 @@ public partial class MessageViewModel : ObservableObject
 
     private readonly Func<string, Task>? _copyToClipboard;
     private readonly Action<MqttMessage>? _copyToPublish;
+    private readonly Func<ReadOnlyMemory<byte>, Task>? _copyImageToClipboard;
     private bool _showAll;
 
-    public MessageViewModel(Func<string, Task>? copyToClipboard = null, Action<MqttMessage>? copyToPublish = null)
+    public MessageViewModel(
+        Func<string, Task>? copyToClipboard = null,
+        Action<MqttMessage>? copyToPublish = null,
+        Func<ReadOnlyMemory<byte>, Task>? copyImageToClipboard = null)
     {
         _copyToClipboard = copyToClipboard;
         _copyToPublish = copyToPublish;
+        _copyImageToClipboard = copyImageToClipboard;
     }
 
     /// <summary>The selected topic, or null when nothing is selected.</summary>
@@ -49,21 +54,33 @@ public partial class MessageViewModel : ObservableObject
 
     /// <summary>The selected tab.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormatIndex))]
-    public partial PayloadFormat Format { get; set; }
+    [NotifyPropertyChangedFor(nameof(TabIndex))]
+    public partial MessageTab Tab { get; set; }
 
-    /// <summary>The selected tab as an index for the tab strip: text, JSON, hex.</summary>
-    public int FormatIndex
+    /// <summary>The selected tab as an index for the tab strip: text, JSON, hex, image.</summary>
+    public int TabIndex
     {
-        get => (int)Format;
+        get => (int)Tab;
         set
         {
-            if (Enum.IsDefined((PayloadFormat)value))
+            // The image tab can only be picked while it shows.
+            if (Enum.IsDefined((MessageTab)value) && ((MessageTab)value != MessageTab.Image || IsImage))
             {
-                Format = (PayloadFormat)value;
+                Tab = (MessageTab)value;
             }
         }
     }
+
+    /// <summary>The payload's image format and size, when it's an image the image tab can show.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsImage))]
+    public partial ImageInfo? Image { get; private set; }
+
+    public bool IsImage => Image is not null;
+
+    /// <summary>The payload of an image, for the image tab to decode. Empty when it isn't an image.</summary>
+    [ObservableProperty]
+    public partial ReadOnlyMemory<byte> ImageData { get; private set; }
 
     /// <summary>One line: when it arrived, QoS, retained, size and how many messages the topic has had.</summary>
     [ObservableProperty]
@@ -137,15 +154,20 @@ public partial class MessageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasNode))]
     private Task CopyTopicAsync() => _copyToClipboard?.Invoke(Node!.Topic) ?? Task.CompletedTask;
 
-    /// <summary>Copies the payload as the selected tab shows it.</summary>
+    /// <summary>Copies the payload as the selected tab shows it: the image tab copies the image.</summary>
     [RelayCommand(CanExecute = nameof(HasMessage))]
     private Task CopyPayloadAsync()
     {
         var payload = Message!.Payload;
-        var text = Format switch
+        if (Tab == MessageTab.Image && IsImage)
         {
-            PayloadFormat.Json when JsonError is null => JsonPayload.Parse(payload).Formatted!,
-            PayloadFormat.Hex => HexDump.Format(payload.Span),
+            return _copyImageToClipboard?.Invoke(payload) ?? Task.CompletedTask;
+        }
+
+        var text = Tab switch
+        {
+            MessageTab.Json when JsonError is null => JsonPayload.Parse(payload).Formatted!,
+            MessageTab.Hex => HexDump.Format(payload.Span),
             _ => TextPayload.Decode(payload.Span).Text
         };
         return _copyToClipboard?.Invoke(text) ?? Task.CompletedTask;
@@ -160,10 +182,21 @@ public partial class MessageViewModel : ObservableObject
         Message = Node?.LastMessage;
         var payload = Message?.Payload ?? ReadOnlyMemory<byte>.Empty;
 
-        if (pickFormat && Message is not null)
+        // The image tab only shows for images, so it's shown before it's selected, and another tab
+        // is selected before it's hidden.
+        var image = Message is null ? null : ImageInfo.Detect(payload.Span);
+        if (image is not null)
         {
-            Format = PayloadDetector.Detect(payload);
+            Image = image;
         }
+
+        if (Message is not null && (pickFormat || (Tab == MessageTab.Image && image is null)))
+        {
+            Tab = image is not null ? MessageTab.Image : PickTab(payload);
+        }
+
+        Image = image;
+        ImageData = image is null ? ReadOnlyMemory<byte>.Empty : payload;
 
         var shown = payload;
         TruncatedNotice = null;
@@ -198,6 +231,13 @@ public partial class MessageViewModel : ObservableObject
         UpdateDetails();
     }
 
+    private static MessageTab PickTab(ReadOnlyMemory<byte> payload) => PayloadDetector.Detect(payload) switch
+    {
+        PayloadFormat.Json => MessageTab.Json,
+        PayloadFormat.Hex => MessageTab.Hex,
+        _ => MessageTab.Text
+    };
+
     private void UpdateDetails()
     {
         if (Message is not { } message || Node is null)
@@ -213,6 +253,7 @@ public partial class MessageViewModel : ObservableObject
         };
         if (message.Retain) parts.Add("Retained");
         parts.Add(message.Payload.Length == 1 ? "1 byte" : $"{message.Payload.Length:N0} bytes");
+        if (Image is { } image) parts.Add(image.Description);
         parts.Add(Node.MessageCount == 1 ? "1 message" : $"{Node.MessageCount:N0} messages");
         Details = string.Join(" · ", parts);
     }

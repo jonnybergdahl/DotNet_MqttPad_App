@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using AvaloniaEdit.TextMate;
+using Bergdahl.MqttPad.App.Services;
 using Bergdahl.MqttPad.App.ViewModels;
 using TextMateSharp.Grammars;
 
@@ -26,6 +28,10 @@ public partial class MainWindow : Window
     // Height of the publish pane when it was last open, so reopening it restores the size.
     private GridLength _publishPaneHeight = new(300);
 
+    // The message view whose image tab this window shows, and the payload its bitmap was decoded from.
+    private MessageViewModel? _messageView;
+    private ReadOnlyMemory<byte> _decodedImage;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -41,6 +47,8 @@ public partial class MainWindow : Window
         _jsonHighlighting.AppliedTheme += (_, _) => JsonEditor.Background = Brushes.Transparent;
         ActualThemeVariantChanged += (_, _) => UpdateEditorThemes();
         UpdateEditorThemes();
+
+        DataContextChanged += (_, _) => WatchMessageView((DataContext as MainViewModel)?.MessageView);
     }
 
     private TopicTreeViewModel? Topics => (DataContext as MainViewModel)?.Topics;
@@ -50,7 +58,57 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _jsonHighlighting.Dispose();
+        WatchMessageView(null);
         base.OnClosed(e);
+    }
+
+    private void WatchMessageView(MessageViewModel? messageView)
+    {
+        if (_messageView is not null)
+        {
+            _messageView.PropertyChanged -= OnMessageViewPropertyChanged;
+        }
+
+        _messageView = messageView;
+        if (_messageView is not null)
+        {
+            _messageView.PropertyChanged += OnMessageViewPropertyChanged;
+        }
+
+        UpdatePayloadImage();
+    }
+
+    private void OnMessageViewPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MessageViewModel.ImageData) or nameof(MessageViewModel.Tab))
+        {
+            UpdatePayloadImage();
+        }
+    }
+
+    // Decodes the image payload while the image tab shows, so a camera topic sending pictures doesn't
+    // cost anything on the other tabs. The bitmap is kept until the payload changes.
+    private void UpdatePayloadImage()
+    {
+        var data = _messageView?.ImageData ?? ReadOnlyMemory<byte>.Empty;
+        if (data.IsEmpty)
+        {
+            SetPayloadImage(null, data, failed: false);
+        }
+        else if (_messageView!.Tab == MessageTab.Image && !data.Equals(_decodedImage))
+        {
+            var bitmap = ImageDecoder.TryDecode(data);
+            SetPayloadImage(bitmap, data, failed: bitmap is null);
+        }
+    }
+
+    private void SetPayloadImage(Bitmap? bitmap, ReadOnlyMemory<byte> data, bool failed)
+    {
+        var previous = PayloadImageView.Source as Bitmap;
+        PayloadImageView.Source = bitmap;
+        previous?.Dispose();
+        _decodedImage = data;
+        ImageErrorText.IsVisible = failed;
     }
 
     private void UpdateEditorThemes()

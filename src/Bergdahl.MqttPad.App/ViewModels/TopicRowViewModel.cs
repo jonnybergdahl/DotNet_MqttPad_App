@@ -71,6 +71,11 @@ public partial class TopicRowViewModel : ObservableObject
             return "(empty)";
         }
 
+        if (ImageInfo.Detect(payload.Span) is { } image)
+        {
+            return $"({image.Description}, {payload.Length:N0} bytes)";
+        }
+
         if (PayloadDetector.Detect(payload) == PayloadFormat.Hex)
         {
             return $"({payload.Length:N0} bytes of binary data)";

@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Payloads\Images\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Bergdahl.MqttPad.Core\Bergdahl.MqttPad.Core.csproj" />
   </ItemGroup>
 

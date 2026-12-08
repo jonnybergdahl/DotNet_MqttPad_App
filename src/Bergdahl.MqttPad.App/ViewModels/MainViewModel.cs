@@ -41,7 +41,7 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         _dialogs = dialogs;
 
         Publish = new PublishViewModel(message => _session.PublishAsync(message), history, message => _dialogs?.ShowMessage(message));
-        MessageView = new MessageViewModel(CopyToClipboardAsync, CopyToPublish);
+        MessageView = new MessageViewModel(CopyToClipboardAsync, CopyToPublish, CopyImageToClipboardAsync);
         Topics = new TopicTreeViewModel(Tree);
         Topics.PropertyChanged += (_, e) =>
         {
@@ -370,6 +370,16 @@ public partial class MainViewModel : ViewModelBase, IAsyncDisposable
         {
             await _dialogs.CopyToClipboardAsync(text);
             _dialogs.ShowMessage("Copied to the clipboard.");
+        }
+    }
+
+    private async Task CopyImageToClipboardAsync(ReadOnlyMemory<byte> image)
+    {
+        if (_dialogs is not null)
+        {
+            _dialogs.ShowMessage(await _dialogs.CopyImageToClipboardAsync(image)
+                ? "Copied the image to the clipboard."
+                : "This image can't be decoded, so it wasn't copied.");
         }
     }
 
