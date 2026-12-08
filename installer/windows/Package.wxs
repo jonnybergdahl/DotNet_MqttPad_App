@@ -1,0 +1,49 @@
+<!--
+  The MqttPad MSI: MqttPad.exe in Program Files\MqttPad and a Start menu shortcut.
+  Built by installer-windows.sh, which passes the version and the folder with the published MqttPad.exe.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <!-- The UpgradeCode stays the same in every version, so a new version replaces the old one. -->
+  <Package Name="MqttPad"
+           Manufacturer="Jonny Bergdahl"
+           Version="$(var.MqttPadVersion)"
+           UpgradeCode="4AEF9C38-E59A-4153-AAA5-6AE3F3EAC656"
+           Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- How it shows up in Settings > Apps. -->
+    <Icon Id="MqttPad.ico" SourceFile="$(sys.SOURCEFILEDIR)..\..\src\Bergdahl.MqttPad.App\Assets\app-icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="MqttPad.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jonnybergdahl/DotNet_MqttPad_App" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/jonnybergdahl/DotNet_MqttPad_App" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="MqttPad" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main">
+      <Component Directory="INSTALLFOLDER">
+        <File Id="MqttPadExe" Source="$(var.AppPublishDir)MqttPad.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut"
+                    Directory="ProgramMenuFolder"
+                    Name="MqttPad"
+                    Description="Explore and publish MQTT messages"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Icon="MqttPad.ico"
+                    Advertise="yes" />
+        </File>
+      </Component>
+    </Feature>
+
+    <!-- Pages: welcome, license, install folder, install, done. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(sys.SOURCEFILEDIR)banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(sys.SOURCEFILEDIR)dialog.bmp" />
+  </Package>
+</Wix>

@@ -1,0 +1,74 @@
+# Builds the MqttPad installers: a disk image for each kind of Mac and an MSI for each kind of Windows PC.
+# Runs when a version tag (v0.1.0) is pushed, or by hand from the Actions tab. The installers are attached
+# to the run as artifacts.
+name: Installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - id: version
+        name: Read the version from the app project
+        run: |
+          version=$(dotnet msbuild src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj -getProperty:Version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match the app's version $version. Change <Version> in the app's csproj, or the tag."
+            exit 1
+          fi
+
+  macos:
+    name: macOS (${{ matrix.runtime }})
+    needs: check-version
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        runtime: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the disk image
+        run: ./installer-macos.sh ${{ matrix.runtime }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MqttPad-${{ needs.check-version.outputs.version }}-${{ matrix.runtime }}-dmg
+          path: publish/macos/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.runtime }})
+    needs: check-version
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        runtime: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the MSI
+        shell: bash
+        run: ./installer-windows.sh ${{ matrix.runtime }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MqttPad-${{ needs.check-version.outputs.version }}-${{ matrix.runtime }}-msi
+          path: publish/windows/*.msi
+          if-no-files-found: error

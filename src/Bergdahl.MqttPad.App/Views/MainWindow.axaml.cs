@@ -1,0 +1,179 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
+using AvaloniaEdit.TextMate;
+using Bergdahl.MqttPad.App.ViewModels;
+using TextMateSharp.Grammars;
+
+namespace Bergdahl.MqttPad.App.Views;
+
+public partial class MainWindow : Window
+{
+    private const int PublishRowIndex = 2;
+    private const double PublishPaneMinHeight = 180;
+
+    private readonly RegistryOptions _textMateOptions = new(ThemeName.LightPlus);
+    private readonly TextMate.Installation _jsonHighlighting;
+
+    // Height of the publish pane when it was last open, so reopening it restores the size.
+    private GridLength _publishPaneHeight = new(300);
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        PublishContent.PropertyChanged += OnPublishContentPropertyChanged;
+        UpdatePublishRow();
+
+        TopicList.AddHandler(KeyDownEvent, OnTopicListKeyDown, RoutingStrategies.Tunnel);
+        PublishContent.AddHandler(KeyDownEvent, OnPublishKeyDown, RoutingStrategies.Tunnel);
+
+        _jsonHighlighting = JsonEditor.InstallTextMate(_textMateOptions);
+        _jsonHighlighting.SetGrammar(_textMateOptions.GetScopeByLanguageId("json"));
+        // The card shows through: TextMate themes would otherwise paint their own editor background.
+        _jsonHighlighting.AppliedTheme += (_, _) => JsonEditor.Background = Brushes.Transparent;
+        ActualThemeVariantChanged += (_, _) => UpdateJsonTheme();
+        UpdateJsonTheme();
+    }
+
+    private TopicTreeViewModel? Topics => (DataContext as MainViewModel)?.Topics;
+
+    private PublishViewModel? Publish => (DataContext as MainViewModel)?.Publish;
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _jsonHighlighting.Dispose();
+        base.OnClosed(e);
+    }
+
+    private void UpdateJsonTheme()
+    {
+        var theme = ActualThemeVariant == ThemeVariant.Dark ? ThemeName.DarkPlus : ThemeName.LightPlus;
+        _jsonHighlighting.SetTheme(_textMateOptions.LoadTheme(theme));
+    }
+
+    // Left and Right work like in a tree view: collapse or go to the parent, expand or go to the first child.
+    private void OnTopicListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Topics is not { SelectedRow: { } row } topics)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Right when row.HasChildren && !row.IsExpanded:
+                topics.Expand(row);
+                break;
+            case Key.Right when row.IsExpanded:
+                Select(topics, topics.Rows.IndexOf(row) + 1);
+                break;
+            case Key.Left when row.IsExpanded:
+                topics.Collapse(row);
+                break;
+            case Key.Left when topics.ParentRow(row) is { } parent:
+                Select(topics, topics.Rows.IndexOf(parent));
+                break;
+            case Key.Enter or Key.Space when row.HasChildren:
+                topics.Toggle(row);
+                break;
+            case Key.Left or Key.Right:
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    private void Select(TopicTreeViewModel topics, int index)
+    {
+        if (index < 0 || index >= topics.Rows.Count)
+        {
+            return;
+        }
+
+        topics.SelectedRow = topics.Rows[index];
+        TopicList.ScrollIntoView(index);
+    }
+
+    private void OnTopicRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: TopicRowViewModel { HasChildren: true } row } && Topics is { } topics)
+        {
+            topics.Toggle(row);
+            e.Handled = true;
+        }
+    }
+
+    // Ctrl+Enter (⌘+Enter on the Mac) publishes from anywhere in the pane, the payload box included.
+    private void OnPublishKeyDown(object? sender, KeyEventArgs e)
+    {
+        var shortcut = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (e.Key == Key.Enter && e.KeyModifiers == shortcut && Publish is { } publish)
+        {
+            if (publish.PublishCommand.CanExecute(null))
+            {
+                publish.PublishCommand.Execute(null);
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    private void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is PublishHistoryItem item && Publish is { } publish)
+        {
+            publish.UseHistoryEntryCommand.Execute(item);
+            HistoryList.SelectedItem = null;
+            HistoryButton.Flyout?.Hide();
+        }
+    }
+
+    private void OnRecentTopicSelected(object? sender, SelectionChangedEventArgs e)
+    {
+        if (RecentTopicsList.SelectedItem is string topic && Publish is { } publish)
+        {
+            publish.Topic = topic;
+            RecentTopicsList.SelectedItem = null;
+            RecentTopicsButton.Flyout?.Hide();
+        }
+    }
+
+    private void OnHistoryClearClick(object? sender, RoutedEventArgs e) => HistoryButton.Flyout?.Hide();
+
+    private void OnPublishContentPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty)
+        {
+            UpdatePublishRow();
+        }
+    }
+
+    // A grid row with a splitter needs a fixed height, but a collapsed pane should only take
+    // the height of its header. Switch the row between the two and hide the splitter when collapsed.
+    private void UpdatePublishRow()
+    {
+        var row = RightPane.RowDefinitions[PublishRowIndex];
+        if (PublishContent.IsVisible)
+        {
+            row.Height = _publishPaneHeight;
+            row.MinHeight = PublishPaneMinHeight;
+            PublishSplitter.IsVisible = true;
+        }
+        else
+        {
+            if (row.Height.IsAbsolute)
+            {
+                _publishPaneHeight = row.Height;
+            }
+
+            row.Height = GridLength.Auto;
+            row.MinHeight = 0;
+            PublishSplitter.IsVisible = false;
+        }
+    }
+}

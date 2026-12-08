@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- MqttPad: a topic tree with messages, and a broadcast signal, on brand blue -->
+  <rect width="64" height="64" rx="14" fill="#0093dd"/>
+  <g fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 22v23a3 3 0 0 0 3 3h5"/>
+    <path d="M17 34h8"/>
+    <path d="M37 34h12"/>
+    <path d="M37 48h8"/>
+    <path d="M37 16a9 9 0 0 1 9 9"/>
+    <path d="M37 8a17 17 0 0 1 17 17"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="17" cy="17" r="6"/>
+    <circle cx="29" cy="34" r="4"/>
+    <circle cx="29" cy="48" r="4"/>
+    <circle cx="38" cy="24" r="3"/>
+  </g>
+</svg>

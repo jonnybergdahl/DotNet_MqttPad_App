@@ -1,1 +1,76 @@
-# DotNet_MqttPad_App
+<img src="assets/app-icon.png" alt="MqttPad icon" width="96" align="right">
+
+# MqttPad
+
+A desktop MQTT explorer for macOS and Windows. MqttPad connects to an MQTT broker, shows every topic in a tree with its last message, and lets you publish messages back.
+
+![MqttPad showing a topic tree, a JSON message and the publish pane](docs/images/mqttpad-main.png)
+
+## Features
+
+- **Server profiles:** keep a list of brokers, with MQTT 3.1.1 or 5, TLS (also with untrusted certificates or your own CA), user name and password, and a **TEST CONNECTION** button.
+- **Topic tree:** every topic the broker sends, with its last value and how many topics and messages sit below each level. It stays fast with thousands of topics, and you can filter it. A topic whose retained message is cleared leaves the tree.
+- **Message view:** the selected topic's last message as text, formatted JSON or hex, with QoS, retain flag, size and MQTT 5 properties.
+- **Publish pane:** publish text, JSON or hex with QoS, retain and MQTT 5 properties. Each server keeps a history of the last 50 messages, and **Copy to publish** fills in a message you received.
+- Reconnects by itself and keeps the tree while it does.
+- Follows the light or dark mode of the operating system.
+
+## Installation
+
+### macOS
+
+1. Download `MqttPad-<version>-osx-arm64.dmg` for a Mac with Apple Silicon, or `MqttPad-<version>-osx-x64.dmg` for an Intel Mac.
+2. Open it and drag **MqttPad** to **Applications**.
+3. Start MqttPad from **Applications**.
+
+> MqttPad isn't notarized by Apple yet, so macOS stops it the first time it starts. Go to **System Settings** > **Privacy & Security**, select **Open Anyway** next to the message about MqttPad, and confirm. After that it starts normally.
+
+### Windows
+
+1. Download `MqttPad-<version>-win-x64.msi`, or `MqttPad-<version>-win-arm64.msi` for Windows on ARM.
+2. Open it and follow the steps. MqttPad is installed in `Program Files\MqttPad`, with a shortcut in the Start menu.
+3. Start MqttPad from the Start menu.
+
+> The installer isn't signed yet, so Windows SmartScreen may warn about it. Select **More info** and then **Run anyway**.
+
+A new version installs over the old one, and keeps your server profiles and publish history. Uninstall MqttPad in **Settings** > **Apps** on Windows, or by moving it from **Applications** to the Trash on a Mac.
+
+## Building
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+### Installers
+
+The **Installers** workflow in GitHub Actions builds all four installers when a version tag such as `v0.1.0` is pushed, and attaches them to the run. It can also be started by hand from the **Actions** tab. The tag has to match `<Version>` in `src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj`.
+
+To build them yourself:
+
+- On a Mac, `./installer-macos.sh` makes `publish/macos/MqttPad-<version>-osx-arm64.dmg`. Pass `osx-x64` for an Intel Mac.
+- On Windows, in Git Bash, `./installer-windows.sh` makes `publish/windows/MqttPad-<version>-win-x64.msi`. Pass `win-arm64` for Windows on ARM. It uses [WiX](https://wixtoolset.org), which only runs on Windows and is downloaded from NuGet during the build.
+
+### Just the app
+
+`./publish-macos.sh` makes `publish/macos/MqttPad.app`, and a zip of it. `./publish-windows.sh` makes one `publish/windows/win-x64/MqttPad.exe` with everything it needs, so .NET doesn't have to be installed; it runs on a Mac too. Both take the same runtime as the installer scripts.
+
+### Running from source
+
+Open `Bergdahl.MqttPad.sln` in Rider or Visual Studio and run the `Bergdahl.MqttPad.App` project, or:
+
+```bash
+dotnet run --project src/Bergdahl.MqttPad.App
+```
+
+Run the tests with `dotnet test`. They start their own MQTT broker in the test process.
+
+## Where MqttPad keeps its settings
+
+The server profiles (`profiles.json`) and the publish history (`history.json`) are in:
+
+- macOS: `~/Library/Application Support/MqttPad/`
+- Windows: `%APPDATA%\MqttPad\`
+
+Passwords are saved in plain text in `profiles.json`. If you don't want that, turn off **Save password** in the profile, and MqttPad asks for the password when it connects.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

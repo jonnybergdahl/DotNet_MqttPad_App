@@ -1,0 +1,598 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:Bergdahl.MqttPad.App.ViewModels"
+        xmlns:conv="using:Bergdahl.MqttPad.App.Converters"
+        xmlns:profiles="using:Bergdahl.MqttPad.Core.Profiles"
+        xmlns:controls="clr-namespace:Material.Styles.Controls;assembly=Material.Styles"
+        xmlns:assists="clr-namespace:Material.Styles.Assists;assembly=Material.Styles"
+        xmlns:icons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:ae="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
+        xmlns:payloads="using:Bergdahl.MqttPad.Core.Payloads"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+        x:Class="Bergdahl.MqttPad.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="MqttPad"
+        Icon="/Assets/app-icon.ico"
+        Width="1200" Height="800"
+        MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterScreen">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <Window.Resources>
+        <!-- "Showing the first 256 KB" bar for the text and JSON tabs. -->
+        <DataTemplate x:Key="TruncatedBar" x:DataType="vm:MessageViewModel">
+            <Grid ColumnDefinitions="*,Auto" Margin="16,4,8,0" IsVisible="{Binding IsTruncated}">
+                <TextBlock Grid.Column="0" Text="{Binding TruncatedNotice}" TextWrapping="Wrap" FontSize="12"
+                           VerticalAlignment="Center" Foreground="{DynamicResource MaterialBodyLightBrush}" />
+                <Button Grid.Column="1" Theme="{StaticResource MaterialFlatButton}" Content="SHOW ALL"
+                        Command="{Binding ShowAllCommand}" />
+            </Grid>
+        </DataTemplate>
+        <SolidColorBrush x:Key="RecentRowBrush" Color="#0093DD" Opacity="0.25" />
+    </Window.Resources>
+
+    <controls:SnackbarHost HostName="Main">
+    <DockPanel>
+
+        <!-- App bar: app name, server profile picker, connect button and connection status. -->
+        <controls:ColorZone DockPanel.Dock="Top" Mode="PrimaryMid" Padding="16,8"
+                            Foreground="{StaticResource AppBarForegroundBrush}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <!-- The app icon's artwork (assets/app-icon.svg), without its blue square. -->
+                    <Viewbox Width="28" Height="28">
+                        <Canvas Width="50" Height="50">
+                            <Canvas.Styles>
+                                <Style Selector="Path.line">
+                                    <Setter Property="Stroke" Value="{StaticResource AppBarForegroundBrush}" />
+                                    <Setter Property="StrokeThickness" Value="4" />
+                                    <Setter Property="StrokeLineCap" Value="Round" />
+                                    <Setter Property="StrokeJoin" Value="Round" />
+                                </Style>
+                                <Style Selector="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource AppBarForegroundBrush}" />
+                                </Style>
+                            </Canvas.Styles>
+                            <Path Classes="line" Data="M10 15v23a3 3 0 0 0 3 3h5" />
+                            <Path Classes="line" Data="M10 27h8" />
+                            <Path Classes="line" Data="M30 27h12" />
+                            <Path Classes="line" Data="M30 41h8" />
+                            <Path Classes="line" Data="M30 9a9 9 0 0 1 9 9" />
+                            <Path Classes="line" Data="M30 1a17 17 0 0 1 17 17" />
+                            <Ellipse Canvas.Left="4" Canvas.Top="4" Width="12" Height="12" />
+                            <Ellipse Canvas.Left="18" Canvas.Top="23" Width="8" Height="8" />
+                            <Ellipse Canvas.Left="18" Canvas.Top="37" Width="8" Height="8" />
+                            <Ellipse Canvas.Left="28" Canvas.Top="14" Width="6" Height="6" />
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="MqttPad" FontSize="20" FontWeight="Medium" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <ComboBox Grid.Column="2" Width="260" Margin="0,0,8,0" VerticalAlignment="Center"
+                          Foreground="{StaticResource AppBarForegroundBrush}"
+                          PlaceholderText="{Binding ProfilePlaceholder}"
+                          ItemsSource="{Binding Profiles}"
+                          SelectedItem="{Binding SelectedProfile}"
+                          IsEnabled="{Binding CanChangeProfile}"
+                          ToolTip.Tip="Server profile">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="profiles:ServerProfile">
+                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <Button Grid.Column="3" Margin="0,0,8,0"
+                        Theme="{StaticResource MaterialFlatButton}"
+                        Foreground="{StaticResource AppBarForegroundBrush}"
+                        Command="{Binding ManageProfilesCommand}"
+                        ToolTip.Tip="Manage server profiles">
+                    <icons:MaterialIcon Kind="ServerNetwork" Width="22" Height="22" />
+                </Button>
+
+                <Button Grid.Column="4" Margin="0,0,16,0"
+                        Theme="{StaticResource MaterialOutlineButton}"
+                        Foreground="{StaticResource AppBarForegroundBrush}"
+                        BorderBrush="{StaticResource AppBarForegroundBrush}"
+                        Command="{Binding ConnectCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <icons:MaterialIcon Kind="{Binding ConnectButtonIcon}" />
+                        <TextBlock Text="{Binding ConnectButtonText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Border Grid.Column="5" CornerRadius="14" Padding="12,4" VerticalAlignment="Center"
+                        Background="#33FFFFFF"
+                        ToolTip.Tip="{Binding ConnectionError}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <icons:MaterialIcon Kind="{Binding StatusIcon}" Width="16" Height="16" />
+                        <TextBlock Text="{Binding ConnectionStatus}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </controls:ColorZone>
+
+        <Grid ColumnDefinitions="340,6,*" Margin="8">
+
+            <!-- Topic tree with its filter. -->
+            <controls:Card Grid.Column="0" Padding="0">
+                <DockPanel>
+                    <TextBox DockPanel.Dock="Top" Margin="12,12,12,8"
+                             Classes="outline dense clearButton"
+                             assists:TextFieldAssist.Label="Filter topics"
+                             Text="{Binding TopicFilter}" />
+                    <Separator DockPanel.Dock="Top" Margin="0" />
+                    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="12,4,4,4" IsVisible="{Binding IsOnline}">
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center" Opacity="0.7" FontSize="12">
+                            <Run Text="{Binding TopicCount, StringFormat='{}{0:N0} topics'}" />
+                            <Run Text=" · " />
+                            <Run Text="{Binding MessageCount, StringFormat='{}{0:N0} messages'}" />
+                        </TextBlock>
+                        <Button Grid.Column="1" Theme="{StaticResource MaterialFlatButton}"
+                                Command="{Binding ClearTreeCommand}" ToolTip.Tip="Clear the topic tree">
+                            <icons:MaterialIcon Kind="NotificationClearAll" />
+                        </Button>
+                    </Grid>
+                    <Separator DockPanel.Dock="Bottom" Margin="0" IsVisible="{Binding IsOnline}" />
+                    <Panel>
+                        <!-- A flat list of the visible rows: Avalonia's TreeView doesn't virtualize, and brokers can have many thousands of topics. -->
+                        <ListBox x:Name="TopicList" Classes="topics"
+                                 ItemsSource="{Binding Topics.Rows}"
+                                 SelectedItem="{Binding Topics.SelectedRow}"
+                                 IsVisible="{Binding IsOnline}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TopicRowViewModel">
+                                    <Border Classes="topic-row" Classes.recent="{Binding IsRecent}" Padding="4,1,8,1"
+                                            DoubleTapped="OnTopicRowDoubleTapped">
+                                        <Border.Transitions>
+                                            <Transitions>
+                                                <BrushTransition Property="Background" Duration="0:0:0.4" />
+                                            </Transitions>
+                                        </Border.Transitions>
+                                        <Grid ColumnDefinitions="24,*" Margin="{Binding Indent}">
+                                            <Button Grid.Column="0" Classes="chevron"
+                                                    Theme="{StaticResource MaterialFlatButton}"
+                                                    Command="{Binding ToggleCommand}"
+                                                    IsVisible="{Binding HasChildren}"
+                                                    Focusable="False">
+                                                <Panel>
+                                                    <icons:MaterialIcon Kind="ChevronDown" IsVisible="{Binding IsExpanded}" />
+                                                    <icons:MaterialIcon Kind="ChevronRight" IsVisible="{Binding !IsExpanded}" />
+                                                </Panel>
+                                            </Button>
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding Node.Topic}">
+                                                <Run Text="{Binding Name}" FontWeight="Medium" />
+                                                <Run Text="{Binding Preview, StringFormat='  {0}'}" Foreground="{DynamicResource MaterialPrimaryMidBrush}" />
+                                                <Run Text="{Binding Counts, StringFormat='  {0}'}" FontSize="11" Foreground="{DynamicResource MaterialBodyLightBrush}" />
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- First run: no profiles yet. -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12"
+                                    IsVisible="{Binding !HasProfiles}">
+                            <icons:MaterialIcon Kind="ServerNetwork" Width="48" Height="48" Opacity="0.6" />
+                            <TextBlock Text="Add an MQTT server to get started" TextWrapping="Wrap" TextAlignment="Center" Opacity="0.6" />
+                            <Button HorizontalAlignment="Center" Command="{Binding AddServerCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <icons:MaterialIcon Kind="Plus" />
+                                    <TextBlock Text="ADD SERVER" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Opacity="0.6"
+                                    IsVisible="{Binding ShowConnectHint}">
+                            <icons:MaterialIcon Kind="FileTreeOutline" Width="48" Height="48" />
+                            <TextBlock Text="Connect to a server to see its topics" TextWrapping="Wrap" TextAlignment="Center" />
+                        </StackPanel>
+                    </Panel>
+                </DockPanel>
+            </controls:Card>
+
+            <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+            <Grid x:Name="RightPane" Grid.Column="2" RowDefinitions="*,6,300">
+
+                <!-- Message view: last message of the selected topic as text, JSON or hex. -->
+                <controls:Card Grid.Row="0" Padding="0">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="16,12,8,0">
+                            <SelectableTextBlock Grid.Column="0" Text="{Binding MessageView.Title}"
+                                                 FontSize="16" FontWeight="Medium"
+                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Theme="{StaticResource MaterialFlatButton}"
+                                    Command="{Binding MessageView.CopyTopicCommand}"
+                                    ToolTip.Tip="Copy the topic">
+                                <icons:MaterialIcon Kind="ContentCopy" />
+                            </Button>
+                            <Button Grid.Column="2" Theme="{StaticResource MaterialFlatButton}"
+                                    Command="{Binding MessageView.CopyPayloadCommand}"
+                                    ToolTip.Tip="Copy the payload as shown">
+                                <icons:MaterialIcon Kind="ClipboardTextOutline" />
+                            </Button>
+                            <Button Grid.Column="3" Theme="{StaticResource MaterialFlatButton}"
+                                    Command="{Binding MessageView.CopyToPublishCommand}"
+                                    ToolTip.Tip="Copy to the publish pane, to send it again or change it">
+                                <icons:MaterialIcon Kind="SendOutline" />
+                            </Button>
+                        </Grid>
+
+                        <TextBlock DockPanel.Dock="Top" Margin="16,0,16,4" FontSize="12"
+                                   Foreground="{DynamicResource MaterialBodyLightBrush}"
+                                   Text="{Binding MessageView.Details}"
+                                   IsVisible="{Binding MessageView.HasMessage}" />
+
+                        <!-- MQTT 5 properties as small chips. -->
+                        <ItemsControl DockPanel.Dock="Top" Margin="12,0,12,4"
+                                      ItemsSource="{Binding MessageView.Properties}"
+                                      IsVisible="{Binding MessageView.HasProperties}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MessageProperty">
+                                    <Border Classes="chip" ToolTip.Tip="{Binding Value}">
+                                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="360">
+                                            <Run Text="{Binding Name, StringFormat='{}{0}: '}" FontWeight="Medium" />
+                                            <Run Text="{Binding Value}" />
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Panel>
+                            <!-- The tabs only pick the view; the views sit in the panel below. The editors must stay in place,
+                                 since AvaloniaEdit can't be moved to another parent when a TabControl switches content. -->
+                            <DockPanel IsVisible="{Binding MessageView.HasMessage}">
+                                <TabControl DockPanel.Dock="Top" Padding="0" SelectedIndex="{Binding MessageView.FormatIndex}">
+                                    <TabItem Header="TEXT" />
+                                    <TabItem Header="JSON" />
+                                    <TabItem Header="HEX" />
+                                </TabControl>
+                                <Panel>
+                                    <DockPanel IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Text, Mode=OneWay}">
+                                        <TextBlock DockPanel.Dock="Top" Classes="notice"
+                                                   Text="{Binding MessageView.TextNotice}"
+                                                   IsVisible="{Binding MessageView.TextNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <ContentControl DockPanel.Dock="Top" Content="{Binding MessageView}"
+                                                        ContentTemplate="{StaticResource TruncatedBar}" />
+                                        <ae:TextEditor x:Name="TextEditor" Classes="payload"
+                                                       Document="{Binding MessageView.TextDocument}"
+                                                       WordWrap="True" />
+                                    </DockPanel>
+                                    <DockPanel IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Json, Mode=OneWay}">
+                                        <TextBlock DockPanel.Dock="Top" Classes="notice"
+                                                   Text="{Binding MessageView.JsonError}"
+                                                   IsVisible="{Binding !MessageView.IsJsonValid}" />
+                                        <ContentControl DockPanel.Dock="Top" Content="{Binding MessageView}"
+                                                        ContentTemplate="{StaticResource TruncatedBar}" />
+                                        <ae:TextEditor x:Name="JsonEditor" Classes="payload"
+                                                       Document="{Binding MessageView.JsonDocument}"
+                                                       ShowLineNumbers="True"
+                                                       IsVisible="{Binding MessageView.IsJsonValid}" />
+                                    </DockPanel>
+                                    <ScrollViewer IsVisible="{Binding MessageView.Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Hex, Mode=OneWay}"
+                                              HorizontalScrollBarVisibility="Auto" Padding="16,8">
+                                        <ItemsControl ItemsSource="{Binding MessageView.HexRows}"
+                                                      FontFamily="{StaticResource MonospaceFont}" FontSize="13">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="payloads:HexRow">
+                                                    <SelectableTextBlock>
+                                                        <Run Text="{Binding Offset}" Foreground="{DynamicResource MaterialBodyLightBrush}" />
+                                                        <Run Text="  " />
+                                                        <Run Text="{Binding Hex}" />
+                                                        <Run Text="  " />
+                                                        <Run Text="{Binding Ascii}" Foreground="{DynamicResource MaterialPrimaryMidBrush}" />
+                                                    </SelectableTextBlock>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Panel>
+                            </DockPanel>
+
+                            <TextBlock Classes="empty-state" Text="Select a topic to see its last message"
+                                       IsVisible="{Binding !MessageView.HasNode}" />
+                            <TextBlock Classes="empty-state" Margin="24" TextWrapping="Wrap" TextAlignment="Center"
+                                       Text="{Binding MessageView.NoMessageText}"
+                                       IsVisible="{Binding MessageView.ShowNoMessage}" />
+                        </Panel>
+                    </DockPanel>
+                </controls:Card>
+
+                <GridSplitter x:Name="PublishSplitter" Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
+
+                <!-- Publish pane. Collapsing it shrinks the row to the header; see MainWindow.axaml.cs. -->
+                <controls:Card Grid.Row="2" Padding="0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Top"
+                                Theme="{StaticResource MaterialFlatButton}"
+                                Foreground="{DynamicResource MaterialBodyBrush}"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Padding="16,10"
+                                Command="{Binding TogglePublishPaneCommand}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                    <icons:MaterialIcon Kind="Send" />
+                                    <TextBlock Text="Publish" FontWeight="Medium" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <icons:MaterialIcon Grid.Column="2" Kind="ChevronDown" IsVisible="{Binding IsPublishPaneOpen}" />
+                                <icons:MaterialIcon Grid.Column="2" Kind="ChevronUp" IsVisible="{Binding !IsPublishPaneOpen}" />
+                            </Grid>
+                        </Button>
+
+                        <Grid x:Name="PublishContent" RowDefinitions="Auto,Auto,*,Auto" Margin="16,4,16,12"
+                              DataContext="{Binding Publish}" x:DataType="vm:PublishViewModel"
+                              IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsPublishPaneOpen}">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto">
+                                <TextBox Grid.Column="0" Classes="outline dense"
+                                         assists:TextFieldAssist.Label="Topic"
+                                         Text="{Binding Topic}">
+                                    <TextBox.InnerRightContent>
+                                        <!-- Topics published to before. -->
+                                        <Button x:Name="RecentTopicsButton" Classes="chevron"
+                                                Theme="{StaticResource MaterialFlatButton}"
+                                                IsEnabled="{Binding HasHistory}" Focusable="False"
+                                                ToolTip.Tip="Topics published to before">
+                                            <icons:MaterialIcon Kind="ChevronDown" />
+                                            <Button.Flyout>
+                                                <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="wide">
+                                                    <ListBox x:Name="RecentTopicsList" Width="420" MaxHeight="320"
+                                                             ItemsSource="{Binding RecentTopics}"
+                                                             SelectionChanged="OnRecentTopicSelected" />
+                                                </Flyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                                <ComboBox Grid.Column="1" Width="90" Margin="12,0,0,0"
+                                          Theme="{StaticResource MaterialOutlineComboBox}"
+                                          assists:ComboBoxAssist.Label="QoS"
+                                          ItemsSource="{Binding QosLevels}"
+                                          SelectedItem="{Binding Qos}" />
+                                <ToggleSwitch Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center"
+                                              Content="Retain"
+                                              IsChecked="{Binding Retain}" />
+                            </Grid>
+
+                            <DockPanel Grid.Row="1" Margin="0,6,0,4">
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4">
+                                    <RadioButton GroupName="PublishFormat" Content="Text"
+                                                 IsChecked="{Binding Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Text}" />
+                                    <RadioButton GroupName="PublishFormat" Content="JSON"
+                                                 IsChecked="{Binding Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Json}" />
+                                    <RadioButton GroupName="PublishFormat" Content="Hex"
+                                                 IsChecked="{Binding Format, Converter={x:Static conv:EnumEqualsConverter.Instance}, ConverterParameter=Hex}" />
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                                    <Button Theme="{StaticResource MaterialFlatButton}"
+                                            Command="{Binding FormatJsonCommand}" IsVisible="{Binding IsJson}"
+                                            ToolTip.Tip="Indent the JSON">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <icons:MaterialIcon Kind="FormatIndentIncrease" />
+                                            <TextBlock Text="FORMAT" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- MQTT 5 message properties. -->
+                                    <Button Theme="{StaticResource MaterialFlatButton}" ToolTip.Tip="MQTT 5 message properties">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <icons:MaterialIcon Kind="TagOutline" />
+                                            <TextBlock Text="{Binding PropertiesButtonText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button.Flyout>
+                                            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="wide">
+                                                <StackPanel Width="440" Spacing="8" Margin="8">
+                                                    <TextBlock Text="Message properties" FontWeight="Medium" FontSize="16" />
+                                                    <TextBlock Classes="hint" Text="{Binding PropertiesNotice}"
+                                                               IsVisible="{Binding !SupportsProperties}" />
+                                                    <TextBox Classes="outline dense" assists:TextFieldAssist.Label="Content type"
+                                                             PlaceholderText="application/json" Text="{Binding ContentType}" />
+                                                    <TextBox Classes="outline dense" assists:TextFieldAssist.Label="Response topic"
+                                                             Text="{Binding ResponseTopic}" />
+                                                    <TextBox Classes="outline dense" assists:TextFieldAssist.Label="Correlation data (sent as UTF-8)"
+                                                             Text="{Binding CorrelationData}" />
+                                                    <TextBox Classes="outline dense" assists:TextFieldAssist.Label="Message expiry (seconds)"
+                                                             Text="{Binding MessageExpiry}" />
+                                                    <DockPanel Margin="0,4,0,0">
+                                                        <Button DockPanel.Dock="Right" Theme="{StaticResource MaterialFlatButton}"
+                                                                Command="{Binding AddUserPropertyCommand}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <icons:MaterialIcon Kind="Plus" />
+                                                                <TextBlock Text="ADD" VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <TextBlock Text="User properties" FontWeight="Medium" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                    <ItemsControl ItemsSource="{Binding UserProperties}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:UserPropertyRow">
+                                                                <Grid ColumnDefinitions="*,8,*,Auto" Margin="0,0,0,8">
+                                                                    <TextBox Grid.Column="0" Classes="outline dense"
+                                                                             assists:TextFieldAssist.Label="Name" Text="{Binding Name}" />
+                                                                    <TextBox Grid.Column="2" Classes="outline dense"
+                                                                             assists:TextFieldAssist.Label="Value" Text="{Binding Value}" />
+                                                                    <Button Grid.Column="3" Theme="{StaticResource MaterialFlatButton}"
+                                                                            Command="{Binding $parent[ItemsControl].((vm:PublishViewModel)DataContext).RemoveUserPropertyCommand}"
+                                                                            CommandParameter="{Binding}"
+                                                                            ToolTip.Tip="Remove">
+                                                                        <icons:MaterialIcon Kind="Close" />
+                                                                    </Button>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <TextBlock Classes="error" Text="{Binding PropertiesError}"
+                                                               IsVisible="{Binding PropertiesError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+
+                                    <!-- The selected profile's last messages. -->
+                                    <Button x:Name="HistoryButton" Theme="{StaticResource MaterialFlatButton}"
+                                            IsEnabled="{Binding HasHistory}" ToolTip.Tip="Messages published before">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <icons:MaterialIcon Kind="History" />
+                                            <TextBlock Text="HISTORY" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button.Flyout>
+                                            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="wide">
+                                                <DockPanel Width="480" Margin="4">
+                                                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right"
+                                                            Theme="{StaticResource MaterialFlatButton}" Content="CLEAR HISTORY"
+                                                            Command="{Binding ClearHistoryCommand}" Click="OnHistoryClearClick" />
+                                                    <ListBox x:Name="HistoryList" MaxHeight="420"
+                                                             ItemsSource="{Binding History}"
+                                                             SelectionChanged="OnHistorySelectionChanged">
+                                                        <ListBox.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:PublishHistoryItem">
+                                                                <StackPanel Spacing="1" Margin="0,2">
+                                                                    <TextBlock Text="{Binding Topic}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource MonospaceFont}" FontSize="12"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource MaterialPrimaryMidBrush}" />
+                                                                    <TextBlock Text="{Binding Summary}" FontSize="11"
+                                                                               Foreground="{DynamicResource MaterialBodyLightBrush}" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ListBox.ItemTemplate>
+                                                    </ListBox>
+                                                </DockPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
+                                <Panel />
+                            </DockPanel>
+
+                            <TextBox Grid.Row="2" Classes="outline"
+                                     assists:TextFieldAssist.Label="Payload"
+                                     AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+                                     VerticalAlignment="Stretch" VerticalContentAlignment="Top"
+                                     FontFamily="{StaticResource MonospaceFont}"
+                                     Text="{Binding Payload}" />
+
+                            <DockPanel Grid.Row="3" Margin="0,8,0,0">
+                                <Button DockPanel.Dock="Right" Command="{Binding PublishCommand}" VerticalAlignment="Top"
+                                        ToolTip.Tip="{OnPlatform 'Publish (Ctrl+Enter)', macOS='Publish (⌘+Enter)'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <icons:MaterialIcon Kind="Send" />
+                                        <TextBlock Text="PUBLISH" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top"
+                                        Theme="{StaticResource MaterialOutlineButton}"
+                                        Content="SEND AS TEXT"
+                                        Command="{Binding PublishAsTextCommand}"
+                                        IsVisible="{Binding ShowSendAsText}"
+                                        ToolTip.Tip="Send what's typed as it is, as text" />
+                                <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Classes="error" Text="{Binding TopicError}"
+                                               IsVisible="{Binding TopicError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="error" Text="{Binding PayloadError}"
+                                               IsVisible="{Binding PayloadError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="error" Text="{Binding PropertiesError}"
+                                               IsVisible="{Binding PropertiesError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="hint" Text="An empty retained message clears the retained message on this topic."
+                                               IsVisible="{Binding ShowEmptyRetainedWarning}" />
+                                    <TextBlock Classes="hint" Text="Connect to a server to publish."
+                                               IsVisible="{Binding !IsConnected}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </controls:Card>
+            </Grid>
+        </Grid>
+    </DockPanel>
+    </controls:SnackbarHost>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.empty-state">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <!-- The publish pane's flyouts are wider than a flyout normally allows, and shouldn't scroll sideways. -->
+        <Style Selector="FlyoutPresenter.wide">
+            <Setter Property="MaxWidth" Value="640" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialValidationErrorBrush}" />
+        </Style>
+        <Style Selector="TextBlock.hint">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialBodyLightBrush}" />
+        </Style>
+        <Style Selector="TextBlock.notice">
+            <Setter Property="Margin" Value="16,8,16,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialBodyLightBrush}" />
+        </Style>
+
+        <!-- Topic tree rows: compact, with a short highlight when a message arrives. -->
+        <Style Selector="ListBox.topics">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.topics ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Border.topic-row">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.topic-row.recent">
+            <Setter Property="Background" Value="{StaticResource RecentRowBrush}" />
+        </Style>
+        <Style Selector="Button.chevron">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialBodyBrush}" />
+        </Style>
+
+        <Style Selector="Border.chip">
+            <Setter Property="Background" Value="{DynamicResource MaterialChipBackgroundBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="Margin" Value="4,2" />
+        </Style>
+
+        <Style Selector="ae|TextEditor.payload">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="FontFamily" Value="{StaticResource MonospaceFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource MaterialBodyBrush}" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+    </Window.Styles>
+</Window>

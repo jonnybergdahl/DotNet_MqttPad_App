@@ -1,0 +1,28 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:themes="clr-namespace:Material.Styles.Themes;assembly=Material.Styles"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:Class="Bergdahl.MqttPad.App.App"
+             Name="MqttPad"
+             RequestedThemeVariant="Default">
+    <!-- "Default" follows the operating system's light or dark mode. -->
+
+    <Application.Resources>
+        <!-- White on the brand blue, like the Bergdahl web template's app bar and primary buttons. -->
+        <SolidColorBrush x:Key="AppBarForegroundBrush" Color="White" />
+        <!-- Fluent theme resources that AvaloniaEdit's styles look up (search panel, completion window); Material doesn't define them. -->
+        <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
+        <FontFamily x:Key="ContentControlThemeFontFamily">avares://Material.Styles/Fonts/Roboto#Roboto, Segoe UI, Helvetica Neue, sans-serif</FontFamily>
+        <Color x:Key="SystemAccentColor">#0093DD</Color>
+        <Color x:Key="SystemBaseLowColor">#33808080</Color>
+        <Color x:Key="SystemChromeMediumColor">#FF808080</Color>
+        <FontFamily x:Key="MonospaceFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
+    </Application.Resources>
+
+    <Application.Styles>
+        <!-- Primary and secondary are the blue from the Bergdahl logo (brand-blue in the Bergdahl web template). -->
+        <themes:CustomMaterialTheme BaseTheme="Inherit" PrimaryColor="#0093DD" SecondaryColor="#0093DD" />
+        <materialIcons:MaterialIconStyles />
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    </Application.Styles>
+</Application>

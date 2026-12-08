@@ -1,0 +1,21 @@
+<!--
+  Builds the MqttPad MSI with WiX. Needs Windows: run installer-windows.sh, which publishes MqttPad.exe first.
+  It isn't in Bergdahl.MqttPad.sln, since it can't be built on a Mac.
+-->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <PropertyGroup>
+    <!-- Set by installer-windows.sh. -->
+    <MqttPadVersion Condition="'$(MqttPadVersion)' == ''">0.0.0</MqttPadVersion>
+    <MqttPadRuntime Condition="'$(MqttPadRuntime)' == ''">win-x64</MqttPadRuntime>
+    <AppPublishDir Condition="'$(AppPublishDir)' == ''">$(MSBuildProjectDirectory)\..\..\publish\windows\$(MqttPadRuntime)\</AppPublishDir>
+
+    <OutputName>MqttPad-$(MqttPadVersion)-$(MqttPadRuntime)</OutputName>
+    <DefineConstants>MqttPadVersion=$(MqttPadVersion);AppPublishDir=$(AppPublishDir)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+</Project>

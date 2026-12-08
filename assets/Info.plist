@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The MqttPad.app bundle's Info.plist. publish-macos.sh fills in the version. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>MqttPad</string>
+    <key>CFBundleDisplayName</key>
+    <string>MqttPad</string>
+    <key>CFBundleIdentifier</key>
+    <string>it.bergdahl.mqttpad</string>
+    <key>CFBundleExecutable</key>
+    <string>MqttPad</string>
+    <key>CFBundleIconFile</key>
+    <string>MqttPad.icns</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleVersion</key>
+    <string>$VERSION</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$VERSION</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Jonny Bergdahl</string>
+</dict>
+</plist>
