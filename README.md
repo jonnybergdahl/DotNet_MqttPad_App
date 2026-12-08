@@ -46,11 +46,11 @@ The **Installers** workflow in GitHub Actions builds all four installers when a 
 To build them yourself:
 
 - On a Mac, `./installer-macos.sh` makes `publish/macos/MqttPad-<version>-osx-arm64.dmg`. Pass `osx-x64` for an Intel Mac.
-- On Windows, in Git Bash, `./installer-windows.sh` makes `publish/windows/MqttPad-<version>-win-x64.msi`. Pass `win-arm64` for Windows on ARM. It uses [WiX](https://wixtoolset.org), which only runs on Windows and is downloaded from NuGet during the build.
+- On Windows, in PowerShell, `.\installer-windows.ps1` makes `publish\windows\MqttPad-<version>-win-x64.msi`. Add `-Runtime win-arm64` for Windows on ARM. It uses [WiX](https://wixtoolset.org), which only runs on Windows and is downloaded from NuGet during the build. If Windows PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File .\installer-windows.ps1`.
 
 ### Just the app
 
-`./publish-macos.sh` makes `publish/macos/MqttPad.app`, and a zip of it. `./publish-windows.sh` makes one `publish/windows/win-x64/MqttPad.exe` with everything it needs, so .NET doesn't have to be installed; it runs on a Mac too. Both take the same runtime as the installer scripts.
+`./publish-macos.sh` makes `publish/macos/MqttPad.app`, and a zip of it. On a Mac, `./publish-windows.sh` makes one `publish/windows/win-x64/MqttPad.exe` with everything it needs, so .NET doesn't have to be installed; on Windows, `installer-windows.ps1` makes the same exe on its way to the MSI. The scripts take the same runtimes as the installer scripts.
 
 ### Running from source
 

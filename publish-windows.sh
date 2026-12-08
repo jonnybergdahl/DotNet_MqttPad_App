@@ -4,7 +4,7 @@ set -e
 # ------------------------------
 # Publish MqttPad for Windows as one MqttPad.exe
 # ------------------------------
-# Runs on a Mac, or on Windows in Git Bash.
+# Runs on a Mac (or Linux). On Windows, installer-windows.ps1 makes the same exe, and the MSI.
 
 # Configuration
 PROJECT_FILE="src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj"
