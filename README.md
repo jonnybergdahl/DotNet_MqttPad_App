@@ -41,7 +41,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ### Installers
 
-The **Installers** workflow in GitHub Actions builds all four installers when a version tag such as `v0.1.0` is pushed, and attaches them to the run. It can also be started by hand from the **Actions** tab. The tag has to match `<Version>` in `src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj`.
+Publishing a release on GitHub runs the **Installers** workflow, which builds all four installers and adds each one to the release as soon as it's built. The release's tag has to match `<Version>` in `src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj`, with or without a `v` (`v0.1.6` or `0.1.6`). The workflow can also be run by hand from the **Actions** tab: give it a release's tag to build that release's installers again, or leave the tag empty to build the branch and keep the installers on the run's page.
 
 To build them yourself:
 

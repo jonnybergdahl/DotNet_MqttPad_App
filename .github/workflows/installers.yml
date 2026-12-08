@@ -1,15 +1,29 @@
 # Builds the MqttPad installers: a disk image for each kind of Mac and an MSI for each kind of Windows PC.
-# Runs when a version tag (v0.1.0) is pushed, or by hand from the Actions tab. The installers are attached
-# to the run as artifacts.
+#
+# Runs when a GitHub release is published, and uploads each installer to the release as soon as it's built.
+# The release's tag must match <Version> in the app's csproj, with or without a v (v0.1.6 or 0.1.6).
+#
+# It can also be run by hand from the Actions tab. With a release tag it builds that tag and uploads the
+# installers to its release, such as for a release whose run failed; without one it builds the branch and
+# only keeps the installers on the run's page.
 name: Installers
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and upload the installers to, such as v0.1.6. Empty: build the branch, keep the installers on the run only."
+        required: false
+        default: ""
 
 permissions:
   contents: read
+
+env:
+  # The release to build and upload to: the published release's tag, or the tag given by hand. Empty for a plain build.
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
   check-version:
@@ -18,8 +32,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - id: version
@@ -27,8 +43,8 @@ jobs:
         run: |
           version=$(dotnet msbuild src/Bergdahl.MqttPad.App/Bergdahl.MqttPad.App.csproj -getProperty:Version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::The tag $GITHUB_REF_NAME doesn't match the app's version $version. Change <Version> in the app's csproj, or the tag."
+          if [[ -n "$RELEASE_TAG" && "${RELEASE_TAG#v}" != "$version" ]]; then
+            echo "::error::The release tag $RELEASE_TAG doesn't match the app's version $version. Change <Version> in the app's csproj, or the tag."
             exit 1
           fi
 
@@ -36,39 +52,62 @@ jobs:
     name: macOS (${{ matrix.runtime }})
     needs: check-version
     runs-on: macos-latest
+    permissions:
+      contents: write # To upload to the release.
     strategy:
       matrix:
         runtime: [osx-arm64, osx-x64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Make the disk image
         run: ./installer-macos.sh ${{ matrix.runtime }}
-      - uses: actions/upload-artifact@v4
+      - name: Upload it to the release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" publish/macos/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v7
         with:
-          name: MqttPad-${{ needs.check-version.outputs.version }}-${{ matrix.runtime }}-dmg
           path: publish/macos/*.dmg
+          archive: false
           if-no-files-found: error
 
   windows:
     name: Windows (${{ matrix.runtime }})
     needs: check-version
     runs-on: windows-latest
+    permissions:
+      contents: write # To upload to the release.
     strategy:
       matrix:
         runtime: [win-x64, win-arm64]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - name: Make the MSI
         shell: pwsh
         run: ./installer-windows.ps1 -Runtime ${{ matrix.runtime }}
-      - uses: actions/upload-artifact@v4
+      - name: Upload it to the release
+        if: env.RELEASE_TAG != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # PowerShell doesn't expand wildcards for other programs, so the MSI's path is looked up first.
+        run: |
+          $msi = (Get-ChildItem publish/windows/*.msi).FullName
+          gh release upload $env:RELEASE_TAG $msi --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
         with:
-          name: MqttPad-${{ needs.check-version.outputs.version }}-${{ matrix.runtime }}-msi
           path: publish/windows/*.msi
+          archive: false
           if-no-files-found: error
