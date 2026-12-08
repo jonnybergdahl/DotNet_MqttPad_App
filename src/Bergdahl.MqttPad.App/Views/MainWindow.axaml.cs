@@ -15,6 +15,11 @@ public partial class MainWindow : Window
     private const int PublishRowIndex = 2;
     private const double PublishPaneMinHeight = 180;
 
+    // Links in the text and JSON views. AvaloniaEdit's default is pure blue, which is hard to read on the dark
+    // background. These are VS Code's link colours, with a lighter blue in dark mode for the grey cards.
+    private static readonly IBrush LightLinkBrush = new SolidColorBrush(Color.Parse("#006AB1"));
+    private static readonly IBrush DarkLinkBrush = new SolidColorBrush(Color.Parse("#4FC1FF"));
+
     private readonly RegistryOptions _textMateOptions = new(ThemeName.LightPlus);
     private readonly TextMate.Installation _jsonHighlighting;
 
@@ -34,8 +39,8 @@ public partial class MainWindow : Window
         _jsonHighlighting.SetGrammar(_textMateOptions.GetScopeByLanguageId("json"));
         // The card shows through: TextMate themes would otherwise paint their own editor background.
         _jsonHighlighting.AppliedTheme += (_, _) => JsonEditor.Background = Brushes.Transparent;
-        ActualThemeVariantChanged += (_, _) => UpdateJsonTheme();
-        UpdateJsonTheme();
+        ActualThemeVariantChanged += (_, _) => UpdateEditorThemes();
+        UpdateEditorThemes();
     }
 
     private TopicTreeViewModel? Topics => (DataContext as MainViewModel)?.Topics;
@@ -48,10 +53,14 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void UpdateJsonTheme()
+    private void UpdateEditorThemes()
     {
-        var theme = ActualThemeVariant == ThemeVariant.Dark ? ThemeName.DarkPlus : ThemeName.LightPlus;
-        _jsonHighlighting.SetTheme(_textMateOptions.LoadTheme(theme));
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        _jsonHighlighting.SetTheme(_textMateOptions.LoadTheme(dark ? ThemeName.DarkPlus : ThemeName.LightPlus));
+
+        var linkBrush = dark ? DarkLinkBrush : LightLinkBrush;
+        TextEditor.TextArea.TextView.LinkTextForegroundBrush = linkBrush;
+        JsonEditor.TextArea.TextView.LinkTextForegroundBrush = linkBrush;
     }
 
     // Left and Right work like in a tree view: collapse or go to the parent, expand or go to the first child.
