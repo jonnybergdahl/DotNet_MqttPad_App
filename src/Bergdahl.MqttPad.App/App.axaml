@@ -24,5 +24,27 @@
         <themes:CustomMaterialTheme BaseTheme="Inherit" PrimaryColor="#0093DD" SecondaryColor="#0093DD" />
         <materialIcons:MaterialIconStyles />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+
+        <!-- Outlined text fields. Material only cuts the gap for the label in the border when
+             UseFloatingPlaceholder is on; without it the border runs through the label. It also shows a
+             placeholder only while the field is empty and has focus, not on top of the label. -->
+        <Style Selector="TextBox.outline">
+            <Setter Property="UseFloatingPlaceholder" Value="True" />
+        </Style>
+        <!-- The label keeps Material's font in fields that show their text in a monospace font. -->
+        <Style Selector="TextBox /template/ TextBlock#PART_LabelText">
+            <Setter Property="FontFamily" Value="{DynamicResource MaterialDesignFonts}" />
+        </Style>
+        <!-- Multi-line fields start at the top, like a text editor; Material centres the text in every outlined field. -->
+        <Style Selector="TextBox.outline[AcceptsReturn=True] /template/ Panel#PART_TextContainer">
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="12,20,8,8" />
+        </Style>
+        <!-- "label-above": the label stays on the border even when the field is empty, for fields where a label
+             inside the empty field could pass for its value. The margin and scale are the outlined field's own. -->
+        <Style Selector="TextBox.outline.label-above:empty:not(:focus-within) /template/ Border#PART_LabelRootBorder">
+            <Setter Property="Margin" Value="14,2,1,1" />
+            <Setter Property="RenderTransform" Value="scale(0.75)" />
+        </Style>
     </Application.Styles>
 </Application>

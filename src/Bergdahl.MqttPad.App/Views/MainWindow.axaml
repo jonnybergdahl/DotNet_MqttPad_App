@@ -484,7 +484,7 @@
                                 <Panel />
                             </DockPanel>
 
-                            <TextBox Grid.Row="2" Classes="outline"
+                            <TextBox Grid.Row="2" Classes="outline label-above"
                                      assists:TextFieldAssist.Label="Payload"
                                      AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
                                      VerticalAlignment="Stretch" VerticalContentAlignment="Top"
