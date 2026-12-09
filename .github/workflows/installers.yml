@@ -1,4 +1,5 @@
-# Builds the MqttPad installers: a disk image for each kind of Mac and an MSI for each kind of Windows PC.
+# Builds the MqttPad installers: a disk image for each kind of Mac, an MSI for each kind of Windows PC, and an
+# AppImage, a .deb and an .rpm for x64 and arm64 Linux.
 #
 # Runs when a GitHub release is published, and uploads each installer to the release as soon as it's built.
 # The release's tag must match <Version> in the app's csproj, with or without a v (v0.1.6 or 0.1.6).
@@ -109,5 +110,48 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: publish/windows/*.msi
+          archive: false
+          if-no-files-found: error
+
+  linux:
+    name: Linux (${{ matrix.runtime }})
+    needs: check-version
+    # Both on x64 runners: installer-linux.sh cross-builds arm64, and arm64 runners can be slow to get.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # To upload to the release.
+    strategy:
+      matrix:
+        runtime: [linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Make the AppImage, .deb and .rpm
+        run: ./installer-linux.sh ${{ matrix.runtime }}
+      - name: Upload them to the release
+        if: env.RELEASE_TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" publish/linux/*.AppImage publish/linux/*.deb publish/linux/*.rpm \
+            --clobber --repo "$GITHUB_REPOSITORY"
+      # Without zipping, upload-artifact takes one file at a time.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: publish/linux/*.AppImage
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: publish/linux/*.deb
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: publish/linux/*.rpm
           archive: false
           if-no-files-found: error

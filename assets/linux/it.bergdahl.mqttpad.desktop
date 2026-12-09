@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MqttPad
+GenericName=MQTT Explorer
+Comment=Browse an MQTT broker's topics and publish messages
+Exec=mqttpad
+Icon=it.bergdahl.mqttpad
+Terminal=false
+Categories=Development;
+Keywords=MQTT;IoT;broker;topic;publish;subscribe;
+StartupWMClass=MqttPad

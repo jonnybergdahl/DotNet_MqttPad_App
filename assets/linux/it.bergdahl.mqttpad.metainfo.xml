@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata, for software centres such as GNOME Software and KDE Discover.
+     installer-linux.sh fills in $VERSION and $DATE. -->
+<component type="desktop-application">
+  <id>it.bergdahl.mqttpad</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <update_contact>github@bergdahl.org</update_contact>
+  <project_license>MIT</project_license>
+  <name>MqttPad</name>
+  <summary>Browse an MQTT broker's topics and publish messages</summary>
+  <developer id="it.bergdahl">
+    <name>Jonny Bergdahl</name>
+  </developer>
+  <description>
+    <p>
+      MqttPad connects to an MQTT broker, shows every topic in a tree with its last message, and lets you publish
+      messages back.
+    </p>
+    <ul>
+      <li>Server profiles with MQTT 3.1.1 or 5, TLS, user name and password</li>
+      <li>A topic tree that stays fast with thousands of topics, filtered by topic or by message value</li>
+      <li>Messages as text, formatted JSON, hex or images, with their MQTT 5 properties</li>
+      <li>Publish text, JSON or hex with QoS, retain and MQTT 5 properties, with a history per server</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">it.bergdahl.mqttpad.desktop</launchable>
+  <provides>
+    <binary>mqttpad</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <url type="homepage">https://github.com/jonnybergdahl/DotNet_MqttPad_App</url>
+  <url type="bugtracker">https://github.com/jonnybergdahl/DotNet_MqttPad_App/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A topic tree, a JSON message and the publish pane</caption>
+      <image>https://raw.githubusercontent.com/jonnybergdahl/DotNet_MqttPad_App/main/docs/images/mqttpad-main.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="$VERSION" date="$DATE" />
+  </releases>
+</component>

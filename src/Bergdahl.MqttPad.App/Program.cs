@@ -14,6 +14,9 @@ internal sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // On Linux, the window's class must match StartupWMClass in it.bergdahl.mqttpad.desktop,
+            // so the dock and app switcher show it as MqttPad, with its icon.
+            .With(new X11PlatformOptions { WmClass = "MqttPad" })
 #if DEBUG
             .WithDeveloperTools()
 #endif

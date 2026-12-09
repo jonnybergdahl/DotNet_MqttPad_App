@@ -40,6 +40,15 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "MqttPad.icns"
 
+# Linux: the hicolor theme sizes, for the desktop file, the packages and the AppImage. installer-linux.sh adds
+# app-icon.svg as the scalable one.
+LINUX_ICONS="linux/icons"
+rm -rf "$LINUX_ICONS"
+mkdir -p "$LINUX_ICONS"
+for size in 16 24 32 48 64 128 256 512; do
+    rsvg-convert -w $size -h $size "$SOURCE" -o "$LINUX_ICONS/$size.png"
+done
+
 # Windows installer (WiX): the banner at the top of most pages, and the side picture on the first and last page.
 INSTALLER="../installer/windows"
 grep -v '<rect' "$SOURCE" > "$WORK/art.svg"
@@ -51,4 +60,4 @@ magick -size 493x312 xc:white -fill "#0093dd" -draw "rectangle 0,0 163,311" \
     "$WORK/dialog-art.png" -geometry +30+40 -composite \
     -alpha off -type TrueColor "BMP3:$INSTALLER/dialog.bmp"
 
-echo "✅ Wrote $APP_ASSETS/app-icon.ico, app-icon.png, MqttPad.icns and the installer's banner.bmp and dialog.bmp"
+echo "✅ Wrote $APP_ASSETS/app-icon.ico, app-icon.png, MqttPad.icns, the Linux icons and the installer's banner.bmp and dialog.bmp"
